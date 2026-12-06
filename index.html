@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Task Time Manager</title>
+<!--
+  The app itself lives in task_time_manager_v14.html, which keeps its name so the
+  local copy keeps access to its file:// browser storage. This page only forwards
+  to it, so there is one app file rather than two that can drift apart.
+
+  Forwarding does not affect saved data: localStorage is scoped to the origin, not
+  the path, so both URLs share the same storage on this site.
+-->
+<link rel="canonical" href="task_time_manager_v14.html">
+<meta http-equiv="refresh" content="0; url=task_time_manager_v14.html">
+<script>
+  // Carries any ?query and #hash across, and replaces the entry so Back does not
+  // bounce the reader straight back here.
+  location.replace("task_time_manager_v14.html" + location.search + location.hash);
+</script>
+<style>body{font-family:system-ui,sans-serif;margin:3rem;color:#ddd;background:#111}</style>
+</head>
+<body><p>Opening <a href="task_time_manager_v14.html">Task Time Manager</a>&hellip;</p></body>
+</html>

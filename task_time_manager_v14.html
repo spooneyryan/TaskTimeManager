@@ -1,0 +1,3560 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Task Time Manager</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --timeline-width: 92px;
+      --border: #d6d6d6;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --task-bg: #ffffff;
+      --task-border: #d6d6d6;
+      --muted: #666;
+      --accent: #222;
+      --accent-text: #ffffff;
+      --now: #d33;
+      --text: #202124;
+      --input-bg: #ffffff;
+      --button-bg: #ffffff;
+      --button-hover: #f0f0f0;
+      --strong: #222;
+      --tick: #ddd;
+      --major-tick: #aaa;
+      --task-progress: rgba(0,0,0,0.06);
+      --shadow: rgba(0,0,0,0.04);
+      --toast-bg: #202124;
+      --toast-text: #ffffff;
+      --toast-muted: rgba(255,255,255,0.82);
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --border: #38414d;
+      --bg: #101318;
+      --card: #181d23;
+      --task-bg: #181d23;
+      --task-border: #38414d;
+      --muted: #aab3bf;
+      --accent: #e9edf2;
+      --accent-text: #101318;
+      --now: #ff5a63;
+      --text: #f1f3f5;
+      --input-bg: #11161d;
+      --button-bg: #202630;
+      --button-hover: #2a313d;
+      --strong: #ffffff;
+      --tick: #36404b;
+      --major-tick: #5d6978;
+      --task-progress: rgba(255,255,255,0.08);
+      --shadow: rgba(0,0,0,0.38);
+      --toast-bg: #edf2f7;
+      --toast-text: #101318;
+      --toast-muted: rgba(16,19,24,0.72);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 26px;
+      line-height: 1.2;
+    }
+
+
+    .play-mode-bar {
+      display: none;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 2px 8px var(--shadow);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      margin-bottom: 12px;
+    }
+
+    .play-mode-summary {
+      min-width: 0;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .play-mode-summary strong {
+      color: var(--strong);
+    }
+
+    .play-mode-scale {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .play-mode-scale input {
+      width: 160px;
+      padding: 0;
+    }
+
+    body.playing-mode h1,
+    body.playing-mode .controls,
+    body.playing-mode .routines,
+    body.playing-mode .color-settings,
+    body.playing-mode .status {
+      display: none !important;
+    }
+
+    body.playing-mode .play-mode-bar {
+      display: grid;
+    }
+
+    .controls,
+    .routines,
+    .color-settings {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) 96px auto auto auto auto auto auto;
+      gap: 8px;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 10px;
+    }
+
+    .routines {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: auto minmax(140px, 0.7fr) auto auto auto minmax(140px, 0.8fr) auto auto;
+      gap: 7px;
+      align-items: center;
+      padding: 10px;
+    }
+
+    .routines label {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    input, select, button { font: inherit; }
+
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--input-bg);
+      color: var(--text);
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--button-bg);
+      color: var(--text);
+      padding: 8px 11px;
+      cursor: pointer;
+    }
+
+    .controls input,
+    .controls select,
+    .controls button,
+    .routines input,
+    .routines select,
+    .routines button {
+      font-size: 14px;
+      padding: 7px 10px;
+    }
+
+    button:hover { background: var(--button-hover); }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    button.primary:hover { filter: brightness(1.08); }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .icon-button {
+      display: inline-grid;
+      place-items: center;
+      width: 36px;
+      min-width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 999px;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .top-icon-button {
+      width: 38px;
+      min-width: 38px;
+      height: 38px;
+      font-size: 19px;
+    }
+
+    .task-icon-btn {
+      width: 28px;
+      min-width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 999px;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .task-icon-btn.done-btn {
+      color: #0d6b1f;
+    }
+
+    .task-icon-btn.edit-btn {
+      color: var(--text);
+    }
+
+    .task-icon-btn.delete-btn {
+      color: #b00020;
+    }
+
+    .pip-unsupported {
+      display: none;
+    }
+
+    .status {
+      margin: 12px 0 16px;
+      color: var(--muted);
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .status strong { color: var(--strong); }
+
+    .scale-control {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-left: auto;
+    }
+
+    .scale-control input {
+      width: 170px;
+      padding: 0;
+    }
+
+    .board-wrap {
+      display: grid;
+      grid-template-columns: var(--timeline-width) minmax(0, 1fr);
+      align-items: start;
+      position: relative;
+      min-height: 220px;
+    }
+
+    .timeline {
+      position: relative;
+      min-height: 220px;
+      border-right: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .tick {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      border-top: 1px solid var(--tick);
+      padding-top: 2px;
+      text-align: right;
+      padding-right: 10px;
+      white-space: nowrap;
+    }
+
+    .tick.major {
+      color: var(--strong);
+      border-top-color: var(--major-tick);
+      font-weight: 600;
+    }
+
+    .current-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 3px solid var(--now);
+      z-index: 10;
+      pointer-events: none;
+      transform: translateY(-1.5px);
+    }
+
+    .current-line::before {
+      content: attr(data-label);
+      position: absolute;
+      left: 0;
+      top: -11px;
+      width: calc(var(--timeline-width) - 8px);
+      text-align: right;
+      padding-right: 10px;
+      color: var(--now);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--bg);
+    }
+
+    .task-list {
+      position: relative;
+      min-height: 220px;
+      padding-left: 12px;
+    }
+
+    .empty {
+      background: var(--input-bg);
+      border: 1px dashed #bbb;
+      border-radius: 14px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .task {
+      position: relative;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      background: var(--task-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 6px;
+      padding: 8px 10px 12px;
+      box-shadow: 0 1px 4px var(--shadow);
+      overflow: hidden;
+      min-height: 24px;
+    }
+
+    .task.active-task {
+      border-color: var(--task-border);
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    .task.completed-task { opacity: 0.72; }
+
+    .handle {
+      cursor: grab;
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1;
+      padding-top: 2px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .handle:active { cursor: grabbing; }
+
+    .task-content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .task-text-line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .task-title {
+      font-weight: 650;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .task-meta {
+      color: var(--muted);
+      font-size: 13px;
+      flex: 0 0 auto;
+    }
+
+    .task-end-inline {
+      color: var(--text);
+      font-weight: 700;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+
+    .task-end-inline span:first-child {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      margin-right: 4px;
+    }
+
+    .task-actions {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      justify-content: flex-end;
+      white-space: nowrap;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      padding: 3px 7px;
+      color: var(--text);
+      background: var(--button-bg);
+      border-radius: 7px;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .mini-btn:hover {
+      color: var(--text);
+      background: var(--button-hover);
+    }
+
+    .done-btn:hover {
+      color: #075d17;
+      background: #e6f4e9;
+    }
+
+    .delete-btn:hover {
+      color: #b00020;
+      background: #f7e7e9;
+    }
+
+    .done-overlay {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--done-width, 0%);
+      background: var(--task-progress);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .resize-handle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 10px;
+      cursor: ns-resize;
+      z-index: 4;
+      background: linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 3px,
+        rgba(0,0,0,0.10) 3px,
+        rgba(0,0,0,0.10) 5px,
+        transparent 5px
+      );
+    }
+
+    .resize-handle:hover {
+      background: linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 2px,
+        rgba(0,0,0,0.22) 2px,
+        rgba(0,0,0,0.22) 6px,
+        transparent 6px
+      );
+    }
+
+    .task.resizing {
+      outline: 2px solid #888;
+      outline-offset: 2px;
+    }
+
+    .edit-form {
+      position: relative;
+      z-index: 1;
+      grid-column: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 110px auto auto;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .edit-form input { padding: 8px 10px; }
+    .edit-form button { padding: 8px 10px; }
+
+
+    .color-settings {
+      margin-top: 10px;
+    }
+
+    .color-settings details {
+      width: 100%;
+    }
+
+    .color-settings summary {
+      cursor: pointer;
+      font-weight: 650;
+      user-select: none;
+    }
+
+    .color-grid {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .wide-setting {
+      grid-column: 1 / -1;
+    }
+
+    .setting-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .color-control {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .color-control input[type="color"] {
+      height: 42px;
+      padding: 4px;
+      cursor: pointer;
+    }
+
+    .color-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: var(--now);
+      opacity: 0;
+      z-index: 998;
+    }
+
+    .flash-overlay.flash {
+      animation: screen-flash 950ms ease-out;
+    }
+
+    @keyframes screen-flash {
+      0% { opacity: 0; }
+      8% { opacity: 0.58; }
+      22% { opacity: 0.12; }
+      38% { opacity: 0.42; }
+      100% { opacity: 0; }
+    }
+
+    .toast-area {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 999;
+      display: grid;
+      gap: 8px;
+      max-width: 360px;
+    }
+
+    .toast {
+      background: var(--toast-bg);
+      color: var(--toast-text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.22);
+      animation: toast-in 140ms ease-out;
+    }
+
+    .toast-title {
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .toast-body {
+      color: var(--toast-muted);
+      font-size: 13px;
+    }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+
+    @media (max-width: 930px) {
+      .routines {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .routines label {
+        grid-column: span 1;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .app { padding: 14px; }
+
+      .controls { grid-template-columns: 1fr 100px; }
+      .routines { grid-template-columns: 1fr; }
+      .controls button { width: 100%; }
+
+      .board-wrap { grid-template-columns: 76px minmax(0, 1fr); }
+
+      :root { --timeline-width: 76px; }
+
+      .task { grid-template-columns: 24px minmax(0, 1fr); }
+
+      .task-content {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+      }
+
+      .task-text-line {
+        flex-wrap: wrap;
+        white-space: normal;
+        gap: 4px 8px;
+      }
+
+      .task-end-inline,
+      .task-actions { justify-self: start; }
+
+      .edit-form { grid-template-columns: 1fr; }
+    }
+    .planner { margin: 16px 0; padding: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+    .planner h2, .day-heading h2 { margin: 0; font-size: 19px; }
+    .planner-toolbar, .planner-filters, .day-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .planner-toolbar h2 { margin-right: auto; }
+    .planner-filters input { flex: 1; min-width: 150px; }
+    .planner-filters select { width: auto; }
+    .save-status, .planner-hint { font-size: 12px; color: var(--muted); }
+    .save-status[data-error="true"] { color: var(--now); }
+    .planner-list { display: grid; gap: 8px; max-height: 430px; overflow: auto; }
+    .planner-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; background: var(--task-bg); }
+    .planner-card[draggable="true"] { cursor: grab; }
+    .planner-card strong { overflow-wrap: anywhere; }
+    .planner-card .card-meta { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.7; }
+    .card-actions { display: flex; gap: 5px; align-items: start; flex-wrap: wrap; }
+    .card-actions button { padding: 5px 8px; font-size: 12px; }
+    .blocker-list { grid-column: 1 / -1; display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .blocker-list label { display: flex; align-items: center; gap: 6px; }
+    .blocker-list input { width: auto; }
+    .priority-badge { font-size: 11px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 20px; margin-left: 8px; white-space: nowrap; }
+    .priority-high, .priority-urgent, .overdue { color: var(--now); }
+    .days-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; margin: 12px 0; }
+    .day-cell { padding: 12px 7px; min-height: 87px; text-align: left; }
+    .day-cell strong, .day-cell small { display: block; }
+    .day-cell small { color: var(--muted); margin-top: 6px; font-size: 11px; }
+    .day-cell[aria-pressed="true"] { border: 2px solid var(--accent); }
+    .drop-target { outline: 2px dashed var(--now); outline-offset: -2px; }
+    .day-heading { margin: 22px 0 10px; }
+    .day-heading input { width: auto; }
+    .day-heading h2 { margin-right: auto; }
+    #dayTasks { margin: 10px 0 18px; max-height: 330px; }
+    #taskList .task { position: absolute; left: 12px; right: 0; margin: 0; }
+    #timelineDropHint { display: none; position: absolute; left: 100px; right: 8px; z-index: 15; border-top: 3px solid var(--now); color: var(--now); pointer-events: none; font-size: 12px; text-align: right; }
+    #timelineDropHint span { display: inline-block; padding: 3px 7px; background: var(--card); border: 1px solid var(--now); border-radius: 0 0 6px 6px; }
+    .task.dragging-task { opacity: .45; }
+    body.playing-mode .planner, body.playing-mode .planning-days, body.playing-mode .day-heading, body.playing-mode #dayTasks, body.playing-mode .day-hint { display: none !important; }
+    dialog { width: min(650px, calc(100% - 24px)); max-height: 90vh; overflow: auto; border: 1px solid var(--border); border-radius: 16px; padding: 24px; background: var(--card); color: var(--text); }
+    dialog::backdrop { background: rgba(0,0,0,.5); }
+    dialog h2 { margin: 0 0 18px; }
+    .task-editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .task-editor-grid label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+    .task-editor-grid .full-width { grid-column: 1 / -1; }
+    textarea { width: 100%; resize: vertical; min-height: 85px; border: 1px solid var(--border); border-radius: 9px; padding: 9px; background: var(--input-bg); color: var(--text); font: inherit; }
+    .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+    #editorError, #simpleEditorError { color: var(--now); font-size: 13px; }
+    @media (max-width: 650px) {
+      .days-strip { grid-template-columns: repeat(7, 105px); overflow-x: auto; }
+      .planner-card { grid-template-columns: 1fr; }
+      .task-editor-grid { grid-template-columns: 1fr; }
+      .planner { padding: 12px; }
+    }
+    [hidden] { display: none !important; }
+    .workspace-header, .workspace-actions, .scheduler-toolbar, .scheduler-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .workspace-header { justify-content: space-between; margin-bottom: 18px; }
+    .workspace-header h1 { margin: 0; }
+    .workspace-actions button { font-size: 13px; }
+    .workspace-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 20px; padding-bottom: 8px; }
+    .workspace-tabs button { border: 0; background: transparent; padding: 10px 18px; color: var(--muted); font-weight: 650; }
+    .workspace-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); }
+    .workspace-grid { display: grid; align-items: start; gap: 22px; }
+    .task-list-layout { grid-template-columns: minmax(0, 1fr) 270px; }
+    .scheduler-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+    .workspace-grid.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
+    .workspace-main { min-width: 0; }
+    .workspace-sidebar { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); min-width: 0; }
+    .workspace-sidebar h2 { font-size: 17px; margin: 0 0 14px; }
+    .workspace-sidebar .planner-toolbar { gap: 6px; }
+    .workspace-sidebar button { font-size: 12px; }
+    .workspace-sidebar .planner-toolbar input { width: 100% !important; }
+    .workspace-sidebar .days-strip { grid-template-columns: 1fr; overflow: visible; }
+    .workspace-sidebar .day-cell { min-height: 64px; padding: 10px; }
+    #taskForm { position: static; grid-template-columns: minmax(0, 1fr) 90px auto; }
+    #taskListPanel .planner { margin-top: 12px; }
+    #currentTasks .planner-list { max-height: none; overflow: visible; }
+    .task-group + .task-group { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+    .task-group h3 { font-size: 15px; margin: 0 0 10px; }
+    .scheduler-toolbar { margin-bottom: 18px; }
+    .scheduler-toolbar h2 { font-size: 21px; margin: 0 auto 0 0; }
+    .scheduler-navigation input { width: 150px; }
+    .scheduler-navigation { gap: 5px; }
+    .unscheduled-panel { padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+    .unscheduled-panel h2 { font-size: 17px; }
+    .unscheduled-panel .planner-toolbar { margin-bottom: 0; }
+    #dayTasks { max-height: 185px; margin: 10px 0 0; }
+    .unscheduled-panel .planner-card { padding: 9px; }
+    .timer-controls { display: flex; gap: 8px; align-items: center; }
+    .day-heading h2 { font-size: 16px; }
+    .day-heading label, .day-heading button, .day-heading input { font-size: 12px; }
+    .status { gap: 10px; font-size: 12px; }
+    .scale-control { font-size: 12px; }
+    .scale-control input { width: 105px; }
+    .scheduler-task-sidebar { height: calc(100vh - 180px); display: flex; flex-direction: column; }
+    .scheduler-task-sidebar .planner-toolbar { flex-shrink: 0; }
+    .scheduler-task-sidebar h2 { margin: 0 auto 0 0; }
+    #availableTasks { min-height: 120px; max-height: none; flex: 1 1 auto; overflow: auto; align-content: start; }
+    #availableTasks .planner-card { grid-template-columns: 1fr; padding: 10px; }
+    #availableTasks .card-meta { line-height: 1.5; }
+    .sidebar-days-heading { display: flex; align-items: center; gap: 6px; padding-top: 14px; }
+    .sidebar-days-heading h3 { margin: 0 auto 0 0; font-size: 13px; }
+    #schedulerDaysStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; flex-shrink: 0; }
+    #schedulerDaysStrip .day-cell { min-height: 52px; padding: 7px; }
+    #schedulerDaysStrip small { margin-top: 3px; }
+    .scheduler-settings { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 14px; }
+    .scheduler-settings > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+    .workspace-save { margin-top: 16px; }
+    .workspace-topbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px; }
+    .workspace-topbar .workspace-tabs { border: 0; padding: 0; margin: 0; flex-shrink: 0; }
+    .workspace-topbar #taskForm { flex: 1; max-width: 700px; min-width: 280px; margin: 0; grid-template-columns: minmax(110px, 1fr) 80px auto; }
+    body.playing-mode .workspace-topbar #taskForm { display: grid !important; }
+    #taskListPanel .planner { margin-top: 0; }
+    .task, .planner-card { border-color: var(--task-border); }
+    .repeat-interval { display: flex; gap: 8px; align-items: center; }
+    .repeat-interval input { min-width: 0; }
+    .repeat-interval span { white-space: nowrap; }
+    .scheduler-settings .routines { display: flex; flex-wrap: wrap; }
+    .scheduler-settings .routines input, .scheduler-settings .routines select { flex: 1; min-width: 140px; width: auto; }
+    body.playing-mode .unscheduled-panel, body.playing-mode .timer-controls, body.playing-mode .scheduler-task-sidebar, body.playing-mode .scheduler-settings, body.playing-mode .scheduler-toolbar { display: none !important; }
+    body.playing-mode .scheduler-layout { grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: 1000px) {
+      .scheduler-layout { grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; }
+      .task-content { grid-template-columns: minmax(0, 1fr) auto; }
+      .task-actions { grid-column: 2; }
+    }
+    @media (max-width: 760px) {
+      .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+      .workspace-sidebar { position: static; max-height: none; }
+      .workspace-sidebar .days-strip { grid-template-columns: repeat(7, 110px); overflow-x: auto; }
+      .scheduler-task-sidebar { height: auto; }
+      #availableTasks { max-height: 300px; }
+      #schedulerDaysStrip { grid-template-columns: repeat(7, 110px); overflow-x: auto; }
+      .workspace-header { align-items: flex-start; }
+      .scheduler-toolbar { gap: 12px; }
+      #taskForm { grid-template-columns: minmax(0, 1fr) 75px; }
+      #taskForm button { grid-column: 1 / -1; }
+      .workspace-topbar #taskForm { min-width: 0; max-width: none; flex-basis: 100%; grid-template-columns: minmax(0, 1fr) 70px auto; }
+      .workspace-topbar #taskForm button { grid-column: auto; font-size: 12px; padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="workspace-header">
+      <h1>Task Time Manager</h1>
+      <div class="workspace-actions">
+        <button id="exportBtn" type="button">Export JSON</button>
+        <button id="importBtn" type="button">Import JSON</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden />
+        <button id="themeToggleBtn" class="icon-button top-icon-button" type="button" title="Toggle light/dark mode" aria-label="Toggle light/dark mode">◐</button>
+      </div>
+    </header>
+    <div class="workspace-topbar">
+    <nav class="workspace-tabs" role="tablist" aria-label="Workspace">
+      <button id="taskListTab" role="tab" type="button" aria-controls="taskListPanel" aria-selected="false" tabindex="-1">Task List</button>
+      <button id="schedulerTab" role="tab" type="button" aria-controls="schedulerPanel" aria-selected="true">Scheduler</button>
+      <button id="simpleTab" role="tab" type="button" aria-controls="simplePanel" aria-selected="false" tabindex="-1">Simple</button>
+    </nav>
+    <form class="controls" id="taskForm">
+      <input id="taskName" placeholder="Task name" aria-label="Task name" autocomplete="off" required />
+      <input id="taskMinutes" type="number" min="1" step="1" value="15" title="Estimated minutes" aria-label="Estimated minutes" required />
+      <button class="primary" type="submit">Add to tasks</button>
+    </form>
+    </div>
+    <section class="play-mode-bar" id="playModeBar" aria-label="Play mode controls">
+      <button id="playModePauseBtn" class="primary" type="button">Pause</button>
+      <button id="playModePipBtn" class="icon-button" type="button" title="Open popout mini timer" aria-label="Open popout mini timer">⧉</button>
+      <div class="play-mode-summary">
+        <div>Elapsed: <strong id="playModeElapsedText">0m 00s</strong></div>
+        <div>Total: <strong id="playModeTotalText">0 min</strong></div>
+      </div>
+      <div class="play-mode-scale">
+        Scale
+        <input id="playModeScaleSlider" type="range" min="2" max="25" step="0.5" value="8" />
+        <span id="playModeScaleText">8 px/min</span>
+      </div>
+    </section>
+    <section id="taskListPanel" class="workspace-panel" role="tabpanel" aria-labelledby="taskListTab" hidden>
+      <div id="taskListLayout" class="workspace-grid task-list-layout">
+        <div class="workspace-main">
+          <section class="planner" aria-label="Task manager">
+      <div class="planner-toolbar">
+        <h2 id="taskListHeading">Current Tasks</h2>
+        <button id="newTaskBtn" class="primary" type="button">New task</button>
+        <button id="archiveToggleBtn" type="button" aria-pressed="false">Archive</button>
+        <button id="toggleTaskDaysBtn" type="button" aria-controls="taskDaysSidebar" aria-expanded="true">Hide days</button>
+      </div>
+      <div class="planner-filters">
+        <input id="taskSearch" type="search" placeholder="Search tasks and blockers" aria-label="Search tasks and blockers" />
+        <select id="taskFilter" aria-label="Filter tasks"><option value="all">All current tasks</option><option value="unscheduled">Unplanned</option><option value="day">Selected day</option><option value="overdue">Overdue</option><option value="blocked">Has blockers</option></select>
+        <select id="taskSort" aria-label="Sort tasks"><option value="priority">Priority first</option><option value="due">Due date first</option><option value="occurs">Occurs on first</option><option value="name">Name</option></select>
+      </div>
+      <div id="currentTasks">
+        <section id="unplannedTasksSection" class="task-group" aria-labelledby="unplannedTasksHeading">
+          <h3 id="unplannedTasksHeading">Unplanned</h3>
+          <div id="unplannedTasks" class="planner-list"></div>
+        </section>
+        <section id="plannedTasksSection" class="task-group" aria-labelledby="plannedTasksHeading">
+          <h3 id="plannedTasksHeading">Planned</h3>
+          <div id="plannedTasks" class="planner-list"></div>
+        </section>
+        <div id="archivedTasks" class="planner-list" hidden></div>
+      </div>
+      <p class="planner-hint">Drag tasks onto a day on the right, or choose a planned day in Edit. Planned tasks appear in the Scheduler’s Unscheduled section.</p>
+    </section>
+        </div>
+        <aside id="taskDaysSidebar" class="planning-days workspace-sidebar" aria-label="Plan by day"><h2>Plan by day</h2>
+      <div class="planner-toolbar">
+        <button id="previousDaysBtn" type="button" aria-label="Previous seven days">← Week</button>
+        <button id="todayBtn" type="button">Today</button>
+        <button id="nextDaysBtn" type="button" aria-label="Next seven days">Week →</button>
+        <label for="selectedDay">Selected day</label><input id="selectedDay" type="date" style="width:auto" />
+      </div>
+      <div id="daysStrip" class="days-strip"></div>
+    </aside>
+      </div>
+    </section>
+    <section id="schedulerPanel" class="workspace-panel" role="tabpanel" aria-labelledby="schedulerTab">
+      <div class="scheduler-toolbar">
+        <h2 id="schedulerHeading">Today’s schedule</h2>
+        <div class="scheduler-navigation">
+          <button id="schedulerPreviousDayBtn" type="button" aria-label="Previous day">←</button>
+          <button id="schedulerTodayBtn" type="button">Today</button>
+          <input id="schedulerDay" type="date" aria-label="Schedule day" />
+          <button id="schedulerNextDayBtn" type="button" aria-label="Next day">→</button>
+        </div>
+        <button id="toggleAvailableTasksBtn" type="button" aria-controls="schedulerTaskSidebar" aria-expanded="true">Hide tasks</button>
+      </div>
+      <div id="schedulerLayout" class="workspace-grid scheduler-layout">
+        <div class="workspace-main">
+          <section id="unscheduledPanel" class="unscheduled-panel" aria-labelledby="unscheduledHeading">
+            <div class="planner-toolbar">
+              <h2 id="unscheduledHeading">Unscheduled</h2>
+              <button id="scheduleAllBtn" class="primary" type="button">Schedule all</button>
+            </div>
+            <p class="planner-hint">Drop tasks here to add them to this day. Schedule all places them together on the timeline.</p>
+            <div id="dayTasks" class="planner-list"></div>
+          </section>
+          <div id="schedulerTimelineHost">
+          <div id="timelineSurface">
+          <div class="day-heading">
+      <h2 id="dayHeading">Day schedule</h2>
+      <label for="dayStartTime">Timeline starts</label><input id="dayStartTime" type="time" aria-label="Timeline start time" />
+      <button id="floatingTimeBtn" type="button" title="Return to the original timer that starts from now">Start from now</button>
+    </div>
+          <section class="timer-controls" aria-label="Timer controls">
+            <button id="playPauseBtn" class="primary" type="button">Play</button>
+            <button id="resetBtn" type="button">Reset</button>
+            <button id="clearBoardBtn" type="button">Clear times</button>
+            <button id="openPipBtn" class="icon-button top-icon-button" type="button" title="Open popout mini timer" aria-label="Open popout mini timer">⧉</button>
+          </section>
+          <div class="status">
+      <div>State: <strong id="stateText">paused</strong></div>
+      <div>Active elapsed: <strong id="elapsedText">0m 00s</strong></div>
+      <div>Total plan: <strong id="totalText">0 min</strong></div>
+      <div class="scale-control">
+        Scale
+        <input id="scaleSlider" type="range" min="2" max="25" step="0.5" value="8" />
+        <span id="scaleText">8 px/min</span>
+      </div>
+    </div>
+
+    <section class="board-wrap" id="board">
+      <aside class="timeline" id="timeline"></aside>
+      <section class="task-list" id="taskList">
+        <div class="empty">Add a task to start building your day.</div>
+      </section>
+      <div class="current-line" id="currentLine" data-label="0m 00s"></div>
+      <div id="timelineDropHint"></div>
+    </section>
+          </div>
+          </div>
+          <details id="schedulerSettings" class="scheduler-settings">
+            <summary>Routines &amp; customization</summary>
+            <section class="routines" aria-label="Routines">
+      <label for="routineName">Routine name</label>
+      <input id="routineName" placeholder="Morning chores" autocomplete="off" />
+      <button id="saveRoutineBtn" type="button">Save routine</button>
+      <button id="saveAsRoutineBtn" type="button" title="Save using a new name">Save as new</button>
+
+      <label for="routineSelect">Load routine</label>
+      <select id="routineSelect"></select>
+      <button id="loadRoutineBtn" type="button">Load</button>
+      <button id="deleteRoutineBtn" class="delete-routine-btn" type="button">Delete routine</button>
+    </section>
+
+
+    <section class="color-settings" aria-label="Customize">
+      <details>
+        <summary>Customize</summary>
+        <div class="color-grid">
+          <label class="color-control wide-setting">Color set
+            <select id="colorPreset" aria-label="Color set"><option value="">Custom / theme defaults</option></select>
+          </label>
+          <label class="color-control">Page background
+            <input type="color" data-color-setting="pageBg" />
+          </label>
+          <label class="color-control">Panel background
+            <input type="color" data-color-setting="panelBg" />
+          </label>
+          <label class="color-control">Task background
+            <input type="color" data-color-setting="taskBg" />
+          </label>
+          <label class="color-control">Task Border
+            <input type="color" data-color-setting="taskBorder" />
+          </label>
+          <label class="color-control">Task progress tint
+            <input type="color" data-color-setting="taskProgress" />
+          </label>
+          <label class="color-control">Current time line
+            <input type="color" data-color-setting="currentLine" />
+          </label>
+          <label class="color-control">Main text
+            <input type="color" data-color-setting="text" />
+          </label>
+          <label class="color-control">Muted text
+            <input type="color" data-color-setting="mutedText" />
+          </label>
+          <label class="color-control">Borders
+            <input type="color" data-color-setting="border" />
+          </label>
+          <label class="color-control">Primary button
+            <input type="color" data-color-setting="primaryButton" />
+          </label>
+
+          <label class="color-control wide-setting">Task-complete sound URL
+            <div class="setting-row">
+              <input id="soundUrlInput" type="url" placeholder="https://example.com/bell.mp3" autocomplete="off" />
+              <button id="clearSoundUrlBtn" type="button">Clear</button>
+            </div>
+          </label>
+
+          <div class="color-actions">
+            <button id="resetColorsBtn" type="button">Reset colors</button>
+            <button id="testAlertBtn" type="button">Test alert</button>
+          </div>
+        </div>
+      </details>
+    </section>
+          </details>
+        </div>
+        <aside id="schedulerTaskSidebar" class="workspace-sidebar scheduler-task-sidebar" aria-labelledby="availableTasksHeading">
+          <div class="planner-toolbar"><h2 id="availableTasksHeading">Available tasks</h2><button id="newAvailableTaskBtn" type="button">New task</button></div>
+          <input id="availableTaskSearch" type="search" placeholder="Search available tasks" aria-label="Search available tasks" />
+          <p class="planner-hint">Drag into Unscheduled or onto a day below. Tasks already planned for this day appear on the left.</p>
+          <div id="availableTasks" class="planner-list"></div>
+          <div class="sidebar-days-heading">
+            <h3>Plan another day</h3>
+            <button id="schedulerPreviousDaysBtn" type="button" aria-label="Earlier planning days">←</button>
+            <button id="schedulerNextDaysBtn" type="button" aria-label="Later planning days">→</button>
+          </div>
+          <div id="schedulerDaysStrip" class="days-strip"></div>
+        </aside>
+      </div>
+    </section>
+    <section id="simplePanel" class="workspace-panel" role="tabpanel" aria-labelledby="simpleTab" hidden>
+      <div id="simpleTimelineHost"></div>
+    </section>
+    <div id="saveStatus" class="save-status workspace-save" role="status">Changes save automatically on this browser.</div>
+  </main>
+
+  <div class="toast-area" id="toastArea" aria-live="polite"></div>
+  <div class="flash-overlay" id="flashOverlay"></div>
+
+  <dialog id="taskDialog" aria-labelledby="editorHeading">
+    <form id="taskEditor">
+      <h2 id="editorHeading">New task</h2>
+      <div class="task-editor-grid">
+        <label class="full-width">Task name<input name="name" required maxlength="500" autocomplete="off" /></label>
+        <label>Priority<select name="priority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+        <label>Time estimate (minutes)<input name="minutes" type="number" min="1" step="1" value="15" required /></label>
+        <label>Due date<input name="dueDate" type="date" /></label>
+        <label>Occurs on date<input name="occursOn" type="date" /></label>
+        <label>Planned day<input name="scheduledDay" type="date" /></label>
+        <label>Scheduled time (optional)<input name="scheduledTime" type="time" /><span>Leave empty to plan the day first.</span></label>
+        <label>Repeat<select name="frequency"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+        <label>Repeat every<div class="repeat-interval"><input name="interval" type="number" min="1" max="365" value="1" aria-describedby="repeatIntervalHint" required /><span id="repeatIntervalUnit"></span></div><span id="repeatIntervalHint">Choose a repeat unit to set the interval.</span></label>
+        <label class="full-width">Blockers (one per line)<textarea name="blockers" placeholder="Waiting for approval&#10;Need the draft"></textarea><span>Prefix a resolved blocker with [x]. You can also check blockers in the task list.</span></label>
+      </div>
+      <p id="editorError" role="alert"></p>
+      <div class="dialog-actions"><button id="cancelEditorBtn" type="button">Cancel</button><button class="primary" type="submit">Save task</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="simpleTaskDialog" aria-labelledby="simpleEditorHeading">
+    <form id="simpleTaskEditor">
+      <h2 id="simpleEditorHeading">Edit Simple task</h2>
+      <p class="planner-hint">Today only. This task stays separate from Task List and Scheduler.</p>
+      <div class="task-editor-grid">
+        <label class="full-width">Task name<input name="name" required maxlength="500" autocomplete="off" /></label>
+        <label>Time estimate (minutes)<input name="minutes" type="number" min="1" step="1" required /></label>
+        <label>Time today<input name="time" type="time" required /></label>
+      </div>
+      <p id="simpleEditorError" role="alert"></p>
+      <div class="dialog-actions"><button id="cancelSimpleEditorBtn" type="button">Cancel</button><button class="primary" type="submit">Save task</button></div>
+    </form>
+  </dialog>
+
+  <script>
+    const form = document.getElementById("taskForm");
+    const taskNameInput = document.getElementById("taskName");
+    const taskMinutesInput = document.getElementById("taskMinutes");
+    const taskList = document.getElementById("taskList");
+    const timeline = document.getElementById("timeline");
+    const currentLine = document.getElementById("currentLine");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const playModePauseBtn = document.getElementById("playModePauseBtn");
+    const playModePipBtn = document.getElementById("playModePipBtn");
+    const playModeScaleSlider = document.getElementById("playModeScaleSlider");
+    const playModeScaleText = document.getElementById("playModeScaleText");
+    const playModeElapsedText = document.getElementById("playModeElapsedText");
+    const playModeTotalText = document.getElementById("playModeTotalText");
+    const resetBtn = document.getElementById("resetBtn");
+    const clearBoardBtn = document.getElementById("clearBoardBtn");
+    const openPipBtn = document.getElementById("openPipBtn");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const stateText = document.getElementById("stateText");
+    const elapsedText = document.getElementById("elapsedText");
+    const totalText = document.getElementById("totalText");
+    const scaleSlider = document.getElementById("scaleSlider");
+    const scaleText = document.getElementById("scaleText");
+    const toastArea = document.getElementById("toastArea");
+    const flashOverlay = document.getElementById("flashOverlay");
+    const board = document.getElementById("board");
+    const routineNameInput = document.getElementById("routineName");
+    const routineSelect = document.getElementById("routineSelect");
+    const saveRoutineBtn = document.getElementById("saveRoutineBtn");
+    const saveAsRoutineBtn = document.getElementById("saveAsRoutineBtn");
+    const loadRoutineBtn = document.getElementById("loadRoutineBtn");
+    const deleteRoutineBtn = document.getElementById("deleteRoutineBtn");
+    const colorInputs = document.querySelectorAll("[data-color-setting]");
+    const resetColorsBtn = document.getElementById("resetColorsBtn");
+    const testAlertBtn = document.getElementById("testAlertBtn");
+    const soundUrlInput = document.getElementById("soundUrlInput");
+    const clearSoundUrlBtn = document.getElementById("clearSoundUrlBtn");
+
+    let tasks = []; // The active timeline, from saved tasks or the independent Simple queue.
+    let allTasks = [];
+    let simple = { date: dateKey(new Date()), tasks: [], state: { startTime: null, elapsedMs: 0 } };
+    let simpleEditorTaskId = null;
+    let selectedDay = dateKey(new Date());
+    let daysStart = selectedDay;
+    let days = Object.create(null);
+    let showingArchive = false;
+    let activeTab = "scheduler";
+    let taskDaysHidden = false;
+    let availableTasksHidden = false;
+    let editorTaskId = null;
+    let storageAvailable = true;
+    let routines = [];
+    let isRunning = false;
+    let accumulatedElapsedMs = 0;
+    let runStartedAtMs = null;
+    let draggedId = null;
+    let pxPerMinute = Number(scaleSlider.value);
+    let lastElapsedForNotifications = null;
+    let lastTimelineRenderKey = "";
+    let resizing = null;
+    let colorSettings = {};
+    let colorPreset = "";
+    let audioContext = null;
+    let alertAudio = null;
+    let soundUrl = "";
+    let pipWindow = null;
+    let pipUpdateTimer = null;
+    let lastRunningSaveMs = 0;
+    let theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+
+    const storageKey = "simpleTaskTimeManager.v15";
+    const oldStorageKeys = ["simpleTaskTimeManager.v14", "simpleTaskTimeManager.v13", "simpleTaskTimeManager.v12", "simpleTaskTimeManager.v11", "simpleTaskTimeManager.v10", "simpleTaskTimeManager.v9", "simpleTaskTimeManager.v8", "simpleTaskTimeManager.v7", "simpleTaskTimeManager.v4", "simpleTaskTimeManager.v3", "simpleTaskTimeManager.v2", "simpleTaskTimeManager.v1"];
+
+    function save() {
+      rememberDay();
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(snapshot()));
+        storageAvailable = true;
+      } catch {
+        storageAvailable = false;
+      }
+      const status = document.getElementById("saveStatus");
+      status.dataset.error = String(!storageAvailable);
+      status.textContent = storageAvailable ? "Saved on this browser · Export JSON for a portable backup."
+        : "Browser storage is unavailable or full. Export JSON to keep your changes.";
+    }
+
+    function load() {
+      try {
+        for (const key of [storageKey, ...oldStorageKeys]) {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+          try { applySnapshot(JSON.parse(raw)); return; }
+          catch { /* Try an older version if this snapshot is damaged. */ }
+        }
+      } catch {
+        storageAvailable = false;
+        document.getElementById("saveStatus").textContent = "Browser storage is unavailable. Use Export JSON to save your work.";
+        document.getElementById("saveStatus").dataset.error = "true";
+      }
+    }
+
+    function makeId() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return String(Date.now() + Math.random());
+    }
+
+    function clampMinutes(minutes) {
+      const value = Number(minutes);
+      return Number.isFinite(value) ? Math.max(1, Math.round(value)) : 1;
+    }
+
+    function niceMinutes(minutes) {
+      return String(clampMinutes(minutes));
+    }
+
+    const colorPresets = {
+      daylight: { name: "Daylight", theme: "light", colors: ["#f6f7f9", "#ffffff", "#ffffff", "#cbd2dc", "#475569", "#dc3545", "#202124", "#5c6675", "#d6dce5", "#283548"] },
+      slate: { name: "Slate", theme: "dark", colors: ["#101318", "#181d23", "#202630", "#536174", "#cbd5e1", "#ff6b78", "#f1f3f5", "#aab3bf", "#38414d", "#e9edf2"] },
+      midnight: { name: "Midnight", theme: "dark", colors: ["#0b1020", "#141c30", "#1b2842", "#506997", "#93c5fd", "#fbbf24", "#eef4ff", "#a7b9d8", "#334563", "#bcd6ff"] },
+      ocean: { name: "Ocean", theme: "dark", colors: ["#0b1c24", "#102b36", "#153b48", "#39778a", "#67e8f9", "#fbbf24", "#e4f7fb", "#9dc5d0", "#285361", "#8de0ee"] },
+      forest: { name: "Forest", theme: "light", colors: ["#edf3ed", "#f9fcf8", "#e9f2e8", "#8aaa8b", "#3d7650", "#b34430", "#203b2a", "#526c59", "#bdcebc", "#2d593b"] },
+      lavender: { name: "Lavender", theme: "light", colors: ["#f1eef8", "#fcfaff", "#efe9f9", "#b3a2d0", "#7c5ab0", "#b43961", "#342744", "#70617e", "#d3c7e3", "#64468c"] },
+      sand: { name: "Sand", theme: "light", colors: ["#f5efe3", "#fffaf1", "#f5ead5", "#b5a07a", "#947340", "#b54b31", "#403526", "#786a56", "#d8c9ad", "#705331"] },
+      rose: { name: "Rose", theme: "light", colors: ["#f8eff1", "#fffafb", "#f8e8ed", "#c994a6", "#a95372", "#ba304b", "#472d38", "#81636e", "#e0c6ce", "#8f405d"] }
+    };
+
+    function presetColors(preset) {
+      const keys = ["pageBg", "panelBg", "taskBg", "taskBorder", "taskProgress", "currentLine", "text", "mutedText", "border", "primaryButton"];
+      return Object.fromEntries(keys.map((key, index) => [key, preset.colors[index]]));
+    }
+
+    function getDefaultColorSettings() {
+      if (theme === "dark") {
+        return {
+          pageBg: "#101318",
+          panelBg: "#181d23",
+          taskBg: "#181d23",
+          taskBorder: "#38414d",
+          taskProgress: "#ffffff",
+          currentLine: "#ff5a63",
+          text: "#f1f3f5",
+          mutedText: "#aab3bf",
+          border: "#38414d",
+          primaryButton: "#e9edf2"
+        };
+      }
+
+      return {
+        pageBg: "#f6f7f9",
+        panelBg: "#ffffff",
+        taskBg: "#ffffff",
+        taskBorder: "#d6d6d6",
+        taskProgress: "#000000",
+        currentLine: "#dd3333",
+        text: "#202124",
+        mutedText: "#666666",
+        border: "#d6d6d6",
+        primaryButton: "#222222"
+      };
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || "").replace("#", "");
+      const full = clean.length === 3
+        ? clean.split("").map(ch => ch + ch).join("")
+        : clean.padEnd(6, "0").slice(0, 6);
+
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function applyColorSettings() {
+      const defaults = getDefaultColorSettings();
+      const colors = { ...defaults, ...colorSettings };
+      colors.taskBorder = colorSettings.taskBorder || colorSettings.border || defaults.taskBorder;
+
+      document.documentElement.style.setProperty("--bg", colors.pageBg);
+      document.documentElement.style.setProperty("--card", colors.panelBg);
+      document.documentElement.style.setProperty("--input-bg", colors.panelBg);
+      document.documentElement.style.setProperty("--button-bg", colors.panelBg);
+      document.documentElement.style.setProperty("--button-hover", hexToRgba(colors.primaryButton, theme === "dark" ? 0.18 : 0.08));
+      document.documentElement.style.setProperty("--task-bg", colors.taskBg);
+      document.documentElement.style.setProperty("--task-border", colors.taskBorder);
+      document.documentElement.style.setProperty("--task-progress", hexToRgba(colors.taskProgress, theme === "dark" ? 0.32 : 0.22));
+      document.documentElement.style.setProperty("--now", colors.currentLine);
+      document.documentElement.style.setProperty("--text", colors.text);
+      document.documentElement.style.setProperty("--strong", colors.text);
+      document.documentElement.style.setProperty("--muted", colors.mutedText);
+      document.documentElement.style.setProperty("--border", colors.border);
+      document.documentElement.style.setProperty("--tick", colors.border);
+      document.documentElement.style.setProperty("--major-tick", colors.mutedText);
+      document.documentElement.style.setProperty("--accent", colors.primaryButton);
+      const primary = colors.primaryButton.slice(1);
+      const brightness = [0, 2, 4].map(index => parseInt(primary.slice(index, index + 2), 16));
+      document.documentElement.style.setProperty("--accent-text", brightness[0] * .299 + brightness[1] * .587 + brightness[2] * .114 > 150 ? "#101318" : "#ffffff");
+      document.getElementById("colorPreset").value = colorPreset;
+
+      for (const input of colorInputs) {
+        const key = input.dataset.colorSetting;
+        input.value = colors[key] || defaults[key] || "#000000";
+      }
+    }
+
+    function applyTheme() {
+      document.documentElement.dataset.theme = theme;
+      themeToggleBtn.textContent = theme === "dark" ? "☀" : "☾";
+      themeToggleBtn.title = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+      themeToggleBtn.setAttribute("aria-label", themeToggleBtn.title);
+      applyColorSettings();
+      applySoundUrlSetting();
+    }
+
+    function applySoundUrlSetting() {
+      soundUrlInput.value = soundUrl || "";
+    }
+
+    function setSoundUrl(value) {
+      soundUrl = String(value || "").trim();
+      alertAudio = null;
+      applySoundUrlSetting();
+      save();
+    }
+
+    function getActiveElapsedMs() {
+      if (!isRunning) return accumulatedElapsedMs;
+      return accumulatedElapsedMs + (Date.now() - runStartedAtMs);
+    }
+
+    function setElapsedMs(newElapsedMs) {
+      accumulatedElapsedMs = Math.max(0, Math.min(newElapsedMs, getTotalMs()));
+      runStartedAtMs = isRunning ? Date.now() : null;
+      lastElapsedForNotifications = isRunning ? accumulatedElapsedMs : null;
+    }
+
+    function getTotalMinutes() {
+      return tasks.length ? Math.max(...tasks.map((_, i) => getTaskBounds(i).endMs)) / 60000 : 0;
+    }
+
+    function getTotalMs() {
+      return getTotalMinutes() * 60 * 1000;
+    }
+
+    function getTaskBounds(index) {
+      const direct = tasks[index];
+      const origin = timeMinutes(dayState().startTime);
+      if (direct?.scheduledTime && origin !== null) {
+        const startMs = Math.max(0, timeMinutes(direct.scheduledTime) - origin) * 60000;
+        return { startMs, endMs: startMs + direct.minutes * 60000 };
+      }
+      let endMs = 0;
+      for (let i = 0; i <= index; i++) {
+        const task = tasks[i];
+        const startMs = task.scheduledTime && origin !== null
+          ? Math.max(0, timeMinutes(task.scheduledTime) - origin) * 60000 : endMs;
+        endMs = startMs + task.minutes * 60000;
+        if (i === index) return { startMs, endMs };
+      }
+      return { startMs: 0, endMs: 0 };
+    }
+
+    function getCurrentTaskIndex(activeElapsedMs) {
+      for (let i = 0; i < tasks.length; i++) {
+        const { startMs, endMs } = getTaskBounds(i);
+        if (activeElapsedMs >= startMs && activeElapsedMs < endMs) return i;
+      }
+      return tasks.length;
+    }
+
+    function getCurrentTaskInfo(activeElapsedMs) {
+      const index = getCurrentTaskIndex(activeElapsedMs);
+      const task = tasks[index] || null;
+      const bounds = task ? getTaskBounds(index) : { startMs: activeElapsedMs, endMs: activeElapsedMs };
+      const upcoming = tasks.find((_, i) => getTaskBounds(i).startMs > activeElapsedMs) || null;
+      return { index, task, taskStartMs: bounds.startMs, taskEndMs: bounds.endMs,
+        taskElapsedMs: task ? Math.max(0, activeElapsedMs - bounds.startMs) : 0,
+        taskRemainingMs: task ? Math.max(0, bounds.endMs - activeElapsedMs) : 0,
+        planRemainingMs: Math.max(0, getTotalMs() - activeElapsedMs),
+        nextTask: task ? tasks[index + 1] || null : upcoming };
+    }
+
+    function clampElapsedToPlan() {
+      const totalMs = getTotalMs();
+      const activeElapsedMs = getActiveElapsedMs();
+
+      if (totalMs > 0 && activeElapsedMs >= totalMs) {
+        const wasRunning = isRunning;
+        if (isRunning) {
+          checkTaskTransitions(lastElapsedForNotifications ?? accumulatedElapsedMs, totalMs);
+        }
+
+        accumulatedElapsedMs = totalMs;
+        isRunning = false;
+        runStartedAtMs = null;
+        lastElapsedForNotifications = null;
+        if (wasRunning) save();
+      }
+    }
+
+    function formatDuration(ms) {
+      const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      if (hours > 0) {
+        return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
+      }
+
+      return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+    }
+
+    function formatClock(date) {
+      return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+
+    function roundDateDownToMinutes(date, intervalMinutes) {
+      const rounded = new Date(date);
+      rounded.setSeconds(0, 0);
+      const minutes = rounded.getMinutes();
+      rounded.setMinutes(minutes - (minutes % intervalMinutes));
+      return rounded;
+    }
+
+    function getScheduleStartDate(activeElapsedMs) {
+      const fixed = dayState().startTime;
+      if (fixed) return new Date(`${timelineDay()}T${fixed}:00`);
+      const now = new Date(Date.now() - activeElapsedMs);
+      const start = new Date(`${timelineDay()}T00:00:00`);
+      start.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+      return start;
+    }
+
+    function requestNotificationPermission() {
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "default") Notification.requestPermission().catch(() => {});
+    }
+
+    function ensureAudioContext() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+
+      if (!audioContext) {
+        audioContext = new AudioContextClass();
+      }
+
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch(() => {});
+      }
+
+      return audioContext;
+    }
+
+    function playGeneratedTone() {
+      const context = ensureAudioContext();
+      if (!context) return;
+
+      const start = context.currentTime + 0.02;
+      const notes = [880, 1174.66, 1567.98];
+
+      notes.forEach((frequency, index) => {
+        const noteStart = start + index * 0.12;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, noteStart);
+
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.24, noteStart + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.28);
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+
+        oscillator.start(noteStart);
+        oscillator.stop(noteStart + 0.3);
+      });
+    }
+
+    function playAlertSound() {
+      ensureAudioContext();
+
+      if (!soundUrl) {
+        playGeneratedTone();
+        return;
+      }
+
+      try {
+        if (!alertAudio || alertAudio.src !== soundUrl) {
+          alertAudio = new Audio(soundUrl);
+          alertAudio.preload = "auto";
+        }
+
+        alertAudio.pause();
+        alertAudio.currentTime = 0;
+
+        const playPromise = alertAudio.play();
+
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            playGeneratedTone();
+            showToast("Could not play sound URL", "Falling back to the built-in tone. Some URLs block browser playback.");
+          });
+        }
+      } catch {
+        playGeneratedTone();
+        showToast("Could not play sound URL", "Falling back to the built-in tone.");
+      }
+    }
+
+    function flashScreen() {
+      flashOverlay.classList.remove("flash");
+      void flashOverlay.offsetWidth;
+      flashOverlay.classList.add("flash");
+    }
+
+    function alertUser() {
+      playAlertSound();
+      flashScreen();
+    }
+
+    function notify(title, body) {
+      alertUser();
+      showToast(title, body);
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(title, { body }); } catch {}
+      }
+    }
+
+    function showToast(title, body) {
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.innerHTML = `<div class="toast-title"></div><div class="toast-body"></div>`;
+      toast.querySelector(".toast-title").textContent = title;
+      toast.querySelector(".toast-body").textContent = body;
+      toastArea.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        toast.style.transition = "opacity 180ms ease, transform 180ms ease";
+      }, 4200);
+
+      setTimeout(() => toast.remove(), 4500);
+    }
+
+    function checkTaskTransitions(previousElapsedMs, currentElapsedMs) {
+      if (!isRunning || currentElapsedMs <= previousElapsedMs) return;
+      // Time passing advances the timer. Completion is explicit so work is never archived just because its estimate elapsed.
+      for (let i = 0; i < tasks.length; i++) {
+        const boundaryMs = getTaskBounds(i).endMs;
+        if (previousElapsedMs < boundaryMs && currentElapsedMs >= boundaryMs) {
+          notify("Time estimate reached", `“${tasks[i].name}” reached its estimate. Mark it complete when finished.`);
+        }
+      }
+    }
+
+    function renderRoutineOptions(selectedId = routineSelect.value) {
+      routineSelect.innerHTML = "";
+
+      if (routines.length === 0) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No routines saved";
+        routineSelect.appendChild(option);
+        loadRoutineBtn.disabled = true;
+        deleteRoutineBtn.disabled = true;
+        return;
+      }
+
+      for (const routine of routines) {
+        const option = document.createElement("option");
+        option.value = routine.id;
+        const total = routine.tasks.reduce((sum, task) => sum + task.minutes, 0);
+        option.textContent = `${routine.name} (${niceMinutes(total)} min)`;
+        routineSelect.appendChild(option);
+      }
+
+      if (routines.some(routine => routine.id === selectedId)) {
+        routineSelect.value = selectedId;
+      }
+
+      loadRoutineBtn.disabled = false;
+      deleteRoutineBtn.disabled = false;
+    }
+
+    function getRoutineNameForSave(forceNewName = false) {
+      const typedName = routineNameInput.value.trim();
+      if (typedName) return typedName;
+
+      if (!forceNewName) {
+        const selectedRoutine = routines.find(routine => routine.id === routineSelect.value);
+        if (selectedRoutine) return selectedRoutine.name;
+      }
+
+      return "";
+    }
+
+    function saveCurrentRoutine(forceNewName = false) {
+      if (tasks.length === 0) {
+        showToast("No tasks to save", "Add some tasks before saving a routine.");
+        return;
+      }
+
+      const routineName = getRoutineNameForSave(forceNewName);
+
+      if (!routineName) {
+        routineNameInput.focus();
+        showToast("Routine name needed", "Type a name for this routine first.");
+        return;
+      }
+
+      const routineTasks = tasks.map(task => ({
+        name: task.name,
+        minutes: task.minutes
+      }));
+
+      const existing = !forceNewName
+        ? routines.find(routine => routine.name.toLocaleLowerCase() === routineName.toLocaleLowerCase())
+        : null;
+
+      let savedId;
+
+      if (existing) {
+        existing.name = routineName;
+        existing.tasks = routineTasks;
+        savedId = existing.id;
+      } else {
+        const newRoutine = {
+          id: makeId(),
+          name: routineName,
+          tasks: routineTasks
+        };
+        routines.push(newRoutine);
+        routines.sort((a, b) => a.name.localeCompare(b.name));
+        savedId = newRoutine.id;
+      }
+
+      save();
+      renderRoutineOptions(savedId);
+      routineNameInput.value = routineName;
+      showToast("Routine saved", `Saved “${routineName}” with ${routineTasks.length} task${routineTasks.length === 1 ? "" : "s"}.`);
+    }
+
+    function loadSelectedRoutine() {
+      const routine = routines.find(routine => routine.id === routineSelect.value);
+      if (!routine) return;
+      for (const item of routine.tasks) {
+        allTasks.push(normalizeTask({ ...item, id: makeId(), scheduledDay: selectedDay }, false));
+      }
+      routineNameInput.value = routine.name;
+      save();
+      renderPlanner();
+      showToast("Routine added", `“${routine.name}” is planned for this day. Add its tasks to the timeline when ready.`);
+    }
+
+    function deleteSelectedRoutine() {
+      const routine = routines.find(routine => routine.id === routineSelect.value);
+      if (!routine) return;
+
+      const confirmed = confirm(`Delete routine “${routine.name}”?`);
+      if (!confirmed) return;
+
+      routines = routines.filter(r => r.id !== routine.id);
+      save();
+      renderRoutineOptions();
+      showToast("Routine deleted", `Deleted “${routine.name}”.`);
+    }
+
+    function renderTimeline(totalMinutes, activeElapsedMs) {
+      const visibleMinutes = Math.max(totalMinutes, Math.ceil(activeElapsedMs / 60000), 60);
+      const height = Math.max(visibleMinutes * pxPerMinute, 220);
+      let interval = 30;
+      if (pxPerMinute >= 18) interval = 5;
+      else if (pxPerMinute >= 10) interval = 10;
+      else if (pxPerMinute >= 5) interval = 15;
+
+      const start = getScheduleStartDate(activeElapsedMs);
+      const key = [visibleMinutes, height, interval, pxPerMinute, Math.floor(start.getTime() / 60000)].join("|");
+      if (key === lastTimelineRenderKey) return;
+      lastTimelineRenderKey = key;
+
+      timeline.innerHTML = "";
+      timeline.style.height = `${height}px`;
+      const firstTick = roundDateDownToMinutes(start, interval);
+
+      for (let tick = new Date(firstTick);
+           tick <= new Date(start.getTime() + visibleMinutes * 60000);
+           tick = new Date(tick.getTime() + interval * 60000)) {
+        const minutesFromStart = (tick.getTime() - start.getTime()) / 60000;
+        if (minutesFromStart < -0.1) continue;
+
+        const tickEl = document.createElement("div");
+        tickEl.className = "tick" + (tick.getMinutes() === 0 ? " major" : "");
+        tickEl.style.top = `${minutesFromStart * pxPerMinute}px`;
+        tickEl.textContent = formatClock(tick);
+        timeline.appendChild(tickEl);
+      }
+    }
+
+    function renderTaskList() {
+      taskList.innerHTML = "";
+      if (!tasks.length) {
+        taskList.innerHTML = `<div class="empty">${activeTab === "simple" ? "Add a task above to start today's Simple timeline." : "Drag a task here to schedule a time, or use “Add to timeline” above."}</div>`;
+      }
+      for (const task of tasks) {
+        const taskEl = document.createElement("article");
+        taskEl.className = "task";
+        taskEl.dataset.id = task.id;
+        renderNormalTask(taskEl, task);
+        taskList.appendChild(taskEl);
+      }
+      updateTaskSizing();
+      updateTimeVisuals();
+    }
+
+    function renderNormalTask(taskEl, task) {
+      taskEl.innerHTML = `
+        <div class="done-overlay"></div>
+        <div class="handle" title="Drag to reorder and snap tasks together">☰</div>
+        <div class="task-content">
+          <div class="task-text-line">
+            <div class="task-title"></div>
+            <div class="task-meta" data-role="meta"></div>
+          </div>
+          <div class="task-end-inline"><span>ends</span><span data-role="end-time"></span></div>
+          <div class="task-actions">
+            <button class="mini-btn task-icon-btn done-btn" type="button" title="Done" aria-label="Finish this task now">✓</button>
+            <button class="mini-btn task-icon-btn edit-btn" type="button" title="Edit" aria-label="Edit task">✎</button>
+            <button class="mini-btn task-icon-btn delete-btn" type="button" title="Remove from timeline" aria-label="Remove task from timeline">×</button>
+          </div>
+        </div>
+        <div class="resize-handle" title="Drag to change estimated time"></div>
+      `;
+
+      taskEl.querySelector(".task-title").textContent = task.name;
+
+      taskEl.draggable = true;
+      taskEl.addEventListener("dragstart", (event) => {
+        draggedId = task.id;
+        taskEl.classList.add("dragging-task");
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", task.id);
+      });
+
+      taskEl.querySelector(".done-btn").addEventListener("click", (event) => {
+        event.stopPropagation();
+        doneTask(task.id);
+      });
+
+      taskEl.querySelector(".edit-btn").addEventListener("click", (event) => {
+        event.stopPropagation();
+        openTaskEditor(task.id);
+      });
+
+      taskEl.querySelector(".delete-btn").addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (activeTab === "simple") {
+          removeSimpleTask(task.id);
+          return;
+        }
+        assignDay(task, selectedDay); // Removing a time keeps the task in the day's plan.
+        showToast("Time removed", "This task is still planned for the day.");
+      });
+
+      if (activeTab === "simple") {
+        taskEl.querySelector(".delete-btn").title = "Delete Simple task";
+        taskEl.querySelector(".delete-btn").setAttribute("aria-label", "Delete Simple task");
+      }
+
+      taskEl.querySelector(".resize-handle").addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        resizing = { id: task.id, startY: event.clientY, startMinutes: task.minutes };
+        taskEl.classList.add("resizing");
+        document.body.style.userSelect = "none";
+        document.body.style.cursor = "ns-resize";
+      });
+    }
+
+    function doneTask(taskId) {
+      if (activeTab === "simple") {
+        removeSimpleTask(taskId, true);
+        return;
+      }
+      const task = allTasks.find(t => t.id === taskId && !t.completedAt);
+      if (!task) return;
+      const wasRunning = isRunning;
+      const index = tasks.findIndex(t => t.id === task.id);
+      const oldElapsed = getActiveElapsedMs();
+      let nextElapsed = oldElapsed;
+      if (!dayState().startTime && index >= 0) {
+        const { startMs, endMs } = getTaskBounds(index);
+        // Removing completed work from a continuous timer keeps the next task at its current position.
+        if (oldElapsed >= endMs) nextElapsed -= task.minutes * 60000;
+        else if (oldElapsed >= startMs) nextElapsed = startMs;
+      }
+      pauseForChange();
+      task.completedAt = new Date().toISOString();
+      if (task.recurrence && !allTasks.some(t => t.id === task.nextOccurrenceId)) {
+        const base = task.occursOn || task.scheduledDay || dateKey(new Date());
+        const nextDate = nextOccurrence(base, task.recurrence, task.recurrenceAnchor || Number(base.slice(8)));
+        const next = normalizeTask({ ...task, id: makeId(), completedAt: null,
+          occursOn: nextDate, scheduledDay: task.scheduledDay ? addDays(task.scheduledDay, dayDistance(base, nextDate)) : null,
+          dueDate: task.dueDate ? addDays(task.dueDate, dayDistance(base, nextDate)) : null,
+          onTimeline: false, scheduledTime: null,
+          blockers: task.blockers.map(b => ({ ...b, id: makeId(), resolved: false })),
+          seriesId: task.seriesId || task.id, nextOccurrenceId: null,
+          recurrenceAnchor: task.recurrenceAnchor || Number(base.slice(8)) }, false);
+        task.nextOccurrenceId = next.id;
+        allTasks.push(next);
+      }
+      accumulatedElapsedMs = nextElapsed;
+      refreshTimeline();
+      if (wasRunning && tasks.length && accumulatedElapsedMs < getTotalMs()) {
+        isRunning = true;
+        runStartedAtMs = Date.now();
+        lastElapsedForNotifications = accumulatedElapsedMs;
+      }
+      save();
+      renderPlanner();
+      renderTaskList();
+      showToast("Task archived", task.recurrence ? `“${task.name}” completed. Its next occurrence is ready.` : `“${task.name}” completed.`);
+    }
+
+    function updateTaskSizing() {
+      const totalMinutes = getTotalMinutes();
+      taskList.style.minHeight = `${Math.max(totalMinutes * pxPerMinute, 220)}px`;
+      for (let i = 0; i < tasks.length; i++) {
+        const task = tasks[i];
+        const taskEl = taskList.querySelector(`[data-id="${CSS.escape(task.id)}"]`);
+        if (!taskEl) continue;
+        taskEl.style.top = `${getTaskBounds(i).startMs / 60000 * pxPerMinute}px`;
+        taskEl.style.height = `${Math.max(24, task.minutes * pxPerMinute)}px`;
+        const meta = taskEl.querySelector("[data-role='meta']");
+        if (meta) meta.textContent = activeTab === "simple" ? `${task.minutes} min estimate`
+          : `${task.minutes} min · ${task.priority}${task.blockers.some(b => !b.resolved) ? " · blocked" : ""}`;
+      }
+      lastTimelineRenderKey = "";
+    }
+
+    function updateProgressAndEndTimes(activeElapsedMs) {
+      const activeIndex = getCurrentTaskIndex(activeElapsedMs);
+      for (let i = 0; i < tasks.length; i++) {
+        const task = tasks[i];
+        const { startMs, endMs } = getTaskBounds(i);
+        const donePercent = Math.max(0, Math.min(100, (activeElapsedMs - startMs) / (endMs - startMs) * 100));
+        const taskEl = taskList.querySelector(`[data-id="${CSS.escape(task.id)}"]`);
+        if (!taskEl) continue;
+        taskEl.classList.toggle("active-task", i === activeIndex);
+        const overlay = taskEl.querySelector(".done-overlay");
+        if (overlay) overlay.style.setProperty("--done-width", `${donePercent}%`);
+        const endTime = taskEl.querySelector("[data-role='end-time']");
+        if (endTime) endTime.textContent = formatClock(new Date(getScheduleStartDate(activeElapsedMs).getTime() + endMs));
+      }
+    }
+
+    function setPiPButtonsSupportedState() {
+      const supported = "documentPictureInPicture" in window;
+
+      for (const button of [openPipBtn, playModePipBtn]) {
+        button.disabled = !supported;
+        button.title = supported
+          ? "Open popout mini timer"
+          : "Document Picture-in-Picture is not supported in this browser.";
+      }
+    }
+
+    function copyThemeToPiPWindow() {
+      if (!pipWindow || pipWindow.closed) return;
+
+      const sourceStyles = getComputedStyle(document.documentElement);
+      const targetRoot = pipWindow.document.documentElement;
+      const variables = [
+        "--bg", "--card", "--task-bg", "--task-border", "--task-progress", "--now", "--text",
+        "--muted", "--strong", "--border", "--accent", "--accent-text",
+        "--button-bg", "--button-hover", "--shadow"
+      ];
+
+      for (const variable of variables) {
+        targetRoot.style.setProperty(variable, sourceStyles.getPropertyValue(variable));
+      }
+
+      targetRoot.dataset.theme = theme;
+    }
+
+    function saveRunningProgressSnapshot(activeElapsedMs = getActiveElapsedMs()) {
+      if (!isRunning) {
+        save();
+        return;
+      }
+
+      accumulatedElapsedMs = Math.min(activeElapsedMs, getTotalMs());
+      runStartedAtMs = Date.now();
+      lastElapsedForNotifications = accumulatedElapsedMs;
+      lastRunningSaveMs = Date.now();
+      save();
+    }
+
+    function maybeSaveRunningProgress(activeElapsedMs) {
+      if (!isRunning) return;
+
+      const now = Date.now();
+      if (now - lastRunningSaveMs < 5000) return;
+
+      accumulatedElapsedMs = Math.min(activeElapsedMs, getTotalMs());
+      runStartedAtMs = now;
+      lastElapsedForNotifications = accumulatedElapsedMs;
+      lastRunningSaveMs = now;
+      save();
+    }
+
+    function renderPiPTimeline(doc, activeElapsedMs) {
+      const list = doc.getElementById("pipTimelineList");
+      if (!list) return;
+
+      list.innerHTML = "";
+
+      if (tasks.length === 0) {
+        const empty = doc.createElement("div");
+        empty.className = "timeline-empty";
+        empty.textContent = "No tasks on the board";
+        list.appendChild(empty);
+        return;
+      }
+
+      for (let i = 0; i < tasks.length; i++) {
+        const task = tasks[i];
+        const { startMs, endMs } = getTaskBounds(i);
+
+        let donePercent = 0;
+        if (activeElapsedMs >= endMs) {
+          donePercent = 100;
+        } else if (activeElapsedMs > startMs) {
+          donePercent = ((activeElapsedMs - startMs) / (endMs - startMs)) * 100;
+        }
+
+        const row = doc.createElement("div");
+        row.className = "timeline-row";
+        if (activeElapsedMs >= endMs) row.classList.add("completed");
+        if (activeElapsedMs >= startMs && activeElapsedMs < endMs) row.classList.add("active");
+
+        row.style.minHeight = `${Math.max(26, Math.min(58, task.minutes * 1.8))}px`;
+
+        const fill = doc.createElement("div");
+        fill.className = "timeline-row-fill";
+        fill.style.width = `${Math.max(0, Math.min(100, donePercent))}%`;
+        row.appendChild(fill);
+
+        const content = doc.createElement("div");
+        content.className = "timeline-row-content";
+
+        const title = doc.createElement("div");
+        title.className = "timeline-task-title";
+        title.textContent = task.name;
+
+        const meta = doc.createElement("div");
+        meta.className = "timeline-task-meta";
+        const endTime = formatClock(new Date(getScheduleStartDate(activeElapsedMs).getTime() + endMs));
+        meta.textContent = `${niceMinutes(task.minutes)} min · ends ${endTime}`;
+
+        content.appendChild(title);
+        content.appendChild(meta);
+        row.appendChild(content);
+
+        list.appendChild(row);
+      }
+    }
+
+    function updatePiPWindow(activeElapsedMs = getActiveElapsedMs()) {
+      if (!pipWindow || pipWindow.closed) return;
+
+      const doc = pipWindow.document;
+      const info = getCurrentTaskInfo(activeElapsedMs);
+      const title = doc.getElementById("pipTaskTitle");
+      const state = doc.getElementById("pipState");
+      const sync = doc.getElementById("pipSync");
+      const remaining = doc.getElementById("pipRemaining");
+      const endTime = doc.getElementById("pipEndTime");
+      const progress = doc.getElementById("pipProgress");
+      const next = doc.getElementById("pipNext");
+      const pauseButton = doc.getElementById("pipPauseBtn");
+      const doneButton = doc.getElementById("pipDoneBtn");
+
+      if (!title || !state || !sync || !remaining || !endTime || !progress || !next || !pauseButton || !doneButton) return;
+
+      copyThemeToPiPWindow();
+      renderPiPTimeline(doc, activeElapsedMs);
+
+      sync.textContent = "Synced with main page";
+
+      if (!info.task) {
+        title.textContent = info.nextTask ? "Free time" : tasks.length ? "Plan complete" : "No tasks";
+        state.textContent = isRunning ? "Playing" : "Paused";
+        remaining.textContent = "0m 00s";
+        endTime.textContent = "—";
+        progress.style.width = "100%";
+        next.textContent = info.nextTask ? `Next: ${info.nextTask.name}` : "No next task";
+        doneButton.disabled = true;
+      } else {
+        const pct = Math.max(0, Math.min(100, (info.taskElapsedMs / (info.task.minutes * 60 * 1000)) * 100));
+        title.textContent = info.task.name;
+        state.textContent = isRunning ? "Playing" : "Paused";
+        remaining.textContent = formatDuration(info.taskRemainingMs);
+        endTime.textContent = formatClock(new Date(getScheduleStartDate(activeElapsedMs).getTime() + info.taskEndMs));
+        progress.style.width = `${pct}%`;
+        next.textContent = info.nextTask ? `Next: ${info.nextTask.name}` : "Last task";
+        doneButton.disabled = false;
+      }
+
+      pauseButton.textContent = isRunning ? "Ⅱ" : "▶";
+    }
+
+    async function openPictureInPictureWindow() {
+      if (!("documentPictureInPicture" in window)) {
+        showToast("Popout unavailable", "This browser does not support Document Picture-in-Picture.");
+        return;
+      }
+
+      try {
+        if (pipWindow && !pipWindow.closed) {
+          pipWindow.focus();
+          updatePiPWindow();
+          return;
+        }
+
+        pipWindow = await window.documentPictureInPicture.requestWindow({
+          width: 420,
+          height: 560
+        });
+
+        const thisPiPWindow = pipWindow;
+
+        pipWindow.addEventListener("pagehide", () => {
+          if (pipUpdateTimer !== null) {
+            thisPiPWindow.clearInterval(pipUpdateTimer);
+            pipUpdateTimer = null;
+          }
+
+          saveRunningProgressSnapshot();
+          pipWindow = null;
+          updateTimeVisuals();
+        });
+
+        const doc = pipWindow.document;
+        doc.open();
+        doc.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Task Timer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #101318;
+      --card: #181d23;
+      --text: #f1f3f5;
+      --muted: #aab3bf;
+      --strong: #ffffff;
+      --border: #38414d;
+      --now: #ff5a63;
+      --accent: #e9edf2;
+      --accent-text: #101318;
+      --button-bg: #202630;
+      --button-hover: #2a313d;
+      --task-progress: rgba(255,255,255,0.18);
+      --shadow: rgba(0,0,0,0.38);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 260px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .mini {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      gap: 12px;
+      padding: 14px;
+      background: var(--card);
+      position: relative;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .sync {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .task {
+      min-width: 0;
+      align-self: center;
+      border-bottom: 1px solid var(--task-border, var(--border));
+      padding-bottom: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .task-main {
+      min-width: 0;
+    }
+
+    .task-title {
+      font-size: 22px;
+      line-height: 1.15;
+      font-weight: 750;
+      overflow-wrap: anywhere;
+      margin-bottom: 10px;
+    }
+
+    .remaining {
+      font-size: 34px;
+      line-height: 1;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .big-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      align-items: center;
+    }
+
+    .big-action {
+      width: 68px;
+      height: 68px;
+      border-radius: 22px;
+      display: grid;
+      place-items: center;
+      font-size: 34px;
+      font-weight: 850;
+      padding: 0;
+      line-height: 1;
+      box-shadow: 0 5px 18px var(--shadow);
+    }
+
+    .big-action.primary {
+      font-size: 32px;
+    }
+
+    .meta {
+      color: var(--muted);
+      display: grid;
+      gap: 4px;
+      font-size: 13px;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 9px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(127,127,127,0.25);
+      margin-top: 12px;
+    }
+
+    .progress {
+      width: 0%;
+      height: 100%;
+      background: var(--now);
+      transition: width 160ms linear;
+    }
+
+    .timeline {
+      min-height: 0;
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .timeline-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .timeline-list {
+      display: grid;
+      gap: 5px;
+    }
+
+    .timeline-empty {
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .timeline-row {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(127,127,127,0.08);
+      min-height: 28px;
+    }
+
+    .timeline-row.active {
+      border-color: var(--now);
+    }
+
+    .timeline-row.completed {
+      opacity: 0.62;
+    }
+
+    .timeline-row-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: var(--task-progress);
+    }
+
+    .timeline-row.active .timeline-row-fill {
+      background: color-mix(in srgb, var(--now) 28%, transparent);
+    }
+
+    .timeline-row-content {
+      position: relative;
+      z-index: 1;
+      min-height: inherit;
+      display: grid;
+      align-content: center;
+      gap: 2px;
+      padding: 6px 8px;
+    }
+
+    .timeline-task-title {
+      font-size: 13px;
+      font-weight: 650;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .timeline-task-meta {
+      color: var(--muted);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .buttons {
+      position: absolute;
+      right: 8px;
+      top: 8px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .close-btn {
+      width: 32px;
+      min-width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 999px;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    button {
+      font: inherit;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--button-bg);
+      color: var(--text);
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--button-hover); }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    @supports not (color: color-mix(in srgb, white, black)) {
+      .timeline-row.active .timeline-row-fill {
+        background: var(--task-progress);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mini">
+    <section>
+      <div class="top">
+        <div id="pipState">Paused</div>
+        <div>ends <strong id="pipEndTime">—</strong></div>
+      </div>
+      <div class="sync" id="pipSync">Synced with main page</div>
+    </section>
+
+    <section class="task">
+      <div class="task-main">
+        <div class="task-title" id="pipTaskTitle">No task</div>
+        <div class="remaining" id="pipRemaining">0m 00s</div>
+        <div class="meta">
+          <div id="pipNext">No next task</div>
+        </div>
+        <div class="progress-wrap"><div class="progress" id="pipProgress"></div></div>
+      </div>
+      <div class="big-actions">
+        <button class="big-action primary" id="pipPauseBtn" type="button" title="Play or pause" aria-label="Play or pause">▶</button>
+        <button class="big-action" id="pipDoneBtn" type="button" title="Done" aria-label="Mark current task done">✓</button>
+      </div>
+    </section>
+
+    <section class="timeline" aria-label="Task timeline">
+      <div class="timeline-heading">
+        <span>Timeline</span>
+        <span>same board</span>
+      </div>
+      <div class="timeline-list" id="pipTimelineList"></div>
+    </section>
+
+    <section class="buttons">
+      <button class="close-btn" id="pipCloseBtn" type="button" title="Close" aria-label="Close popout">×</button>
+    </section>
+  </main>
+</body>
+</html>`);
+        doc.close();
+
+        if (pipUpdateTimer !== null) {
+          pipWindow.clearInterval(pipUpdateTimer);
+        }
+
+        pipUpdateTimer = pipWindow.setInterval(() => {
+          updatePiPWindow();
+        }, 250);
+
+        doc.getElementById("pipPauseBtn").addEventListener("click", () => {
+          togglePlayPause();
+          updatePiPWindow();
+        });
+
+        doc.getElementById("pipDoneBtn").addEventListener("click", () => {
+          const index = getCurrentTaskIndex(getActiveElapsedMs());
+          if (tasks[index]) doneTask(tasks[index].id);
+          updatePiPWindow();
+        });
+
+        doc.getElementById("pipCloseBtn").addEventListener("click", () => {
+          saveRunningProgressSnapshot();
+          pipWindow.close();
+        });
+
+        updatePiPWindow();
+      } catch (error) {
+        showToast("Popout failed", "The browser could not open the Picture-in-Picture window.");
+      }
+    }
+
+    function updateTimeVisuals() {
+      if (activeTab === "simple" && simple.date !== dateKey(new Date())) {
+        simpleToday();
+        refreshTimeline();
+        renderPlanner();
+        renderTaskList();
+        save();
+        return;
+      }
+      const previousElapsedMs = lastElapsedForNotifications;
+      let activeElapsedMs = getActiveElapsedMs();
+
+      if (isRunning && previousElapsedMs !== null) checkTaskTransitions(previousElapsedMs, activeElapsedMs);
+
+      clampElapsedToPlan();
+      activeElapsedMs = getActiveElapsedMs();
+      if (isRunning) {
+        lastElapsedForNotifications = activeElapsedMs;
+        maybeSaveRunningProgress(activeElapsedMs);
+      }
+
+      const totalMinutes = getTotalMinutes();
+      const visibleMinutes = Math.max(totalMinutes, Math.ceil(activeElapsedMs / 60000), 60);
+      const boardHeight = Math.max(visibleMinutes * pxPerMinute, 220);
+
+      board.style.minHeight = `${boardHeight}px`;
+      renderTimeline(totalMinutes, activeElapsedMs);
+      updateProgressAndEndTimes(activeElapsedMs);
+
+      const y = Math.max(0, activeElapsedMs / 60000 * pxPerMinute);
+      currentLine.style.top = `${y}px`;
+      currentLine.dataset.label = formatDuration(activeElapsedMs);
+
+      document.body.classList.toggle("playing-mode", isRunning && activeTab !== "tasks");
+
+      stateText.textContent = isRunning ? "playing" : "paused";
+      playPauseBtn.textContent = isRunning ? "Pause" : "Play";
+      elapsedText.textContent = formatDuration(activeElapsedMs);
+      totalText.textContent = `${niceMinutes(totalMinutes)} min`;
+      scaleText.textContent = `${pxPerMinute} px/min`;
+
+      playModeElapsedText.textContent = formatDuration(activeElapsedMs);
+      playModeTotalText.textContent = `${niceMinutes(totalMinutes)} min`;
+      playModeScaleText.textContent = `${pxPerMinute} px/min`;
+
+      if (document.activeElement !== scaleSlider) {
+        scaleSlider.value = String(pxPerMinute);
+      }
+
+      if (document.activeElement !== playModeScaleSlider) {
+        playModeScaleSlider.value = String(pxPerMinute);
+      }
+
+      updatePiPWindow(activeElapsedMs);
+    }
+
+    function animationLoop() {
+      updateTimeVisuals();
+      requestAnimationFrame(animationLoop);
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = taskNameInput.value.trim();
+      const minutes = Number(taskMinutesInput.value);
+      if (!name || !Number.isFinite(minutes) || minutes <= 0) return;
+
+      const task = normalizeTask({ id: makeId(), name, minutes: clampMinutes(minutes) }, false);
+      if (activeTab === "simple") {
+        if (!addSimpleTask(task)) return;
+      } else {
+        allTasks.push(task);
+      }
+      taskNameInput.value = "";
+      taskMinutesInput.value = "15";
+      taskNameInput.focus();
+      save();
+      renderPlanner();
+      if (activeTab === "simple") renderTaskList();
+    });
+
+    saveRoutineBtn.addEventListener("click", () => saveCurrentRoutine(false));
+    saveAsRoutineBtn.addEventListener("click", () => saveCurrentRoutine(true));
+    loadRoutineBtn.addEventListener("click", loadSelectedRoutine);
+    deleteRoutineBtn.addEventListener("click", deleteSelectedRoutine);
+
+    routineNameInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        saveCurrentRoutine(false);
+      }
+    });
+
+    routineSelect.addEventListener("change", () => {
+      const routine = routines.find(routine => routine.id === routineSelect.value);
+      if (routine) routineNameInput.value = routine.name;
+    });
+
+    function togglePlayPause() {
+      if (isRunning) {
+        accumulatedElapsedMs = getActiveElapsedMs();
+        runStartedAtMs = null;
+        isRunning = false;
+        lastElapsedForNotifications = null;
+      } else {
+        if (tasks.length === 0) return;
+        if (accumulatedElapsedMs >= getTotalMs()) accumulatedElapsedMs = 0;
+        requestNotificationPermission();
+        ensureAudioContext();
+        runStartedAtMs = Date.now();
+        isRunning = true;
+        lastElapsedForNotifications = accumulatedElapsedMs;
+      }
+
+      save();
+      updateTimeVisuals();
+    }
+
+    playPauseBtn.addEventListener("click", togglePlayPause);
+    playModePauseBtn.addEventListener("click", togglePlayPause);
+    openPipBtn.addEventListener("click", openPictureInPictureWindow);
+    playModePipBtn.addEventListener("click", openPictureInPictureWindow);
+
+    resetBtn.addEventListener("click", () => {
+      accumulatedElapsedMs = 0;
+      runStartedAtMs = isRunning ? Date.now() : null;
+      lastElapsedForNotifications = isRunning ? 0 : null;
+      save();
+      updateTimeVisuals();
+    });
+
+    clearBoardBtn.addEventListener("click", () => {
+      if (tasks.length === 0) return;
+
+      const simpleMode = activeTab === "simple";
+      const confirmed = confirm(simpleMode ? "Clear today's Simple tasks?" : "Remove all times from this day? Tasks will remain in the day plan.");
+      if (!confirmed) return;
+
+      if (simpleMode) {
+        simple.tasks = [];
+        simple.state = { startTime: null, elapsedMs: 0 };
+      } else {
+        for (const task of tasks) { task.onTimeline = false; task.scheduledTime = null; }
+      }
+      tasks = [];
+      isRunning = false;
+      accumulatedElapsedMs = 0;
+      runStartedAtMs = null;
+      lastElapsedForNotifications = null;
+      draggedId = null;
+      resizing = null;
+
+      save();
+      renderTaskList();
+      updateTimeVisuals();
+      renderPlanner();
+      showToast(simpleMode ? "Simple cleared" : "Times cleared", simpleMode ? "Today's Simple tasks were cleared." : "Tasks are still planned for this day.");
+    });
+
+    themeToggleBtn.addEventListener("click", () => {
+      if (colorPreset) colorSettings = {};
+      colorPreset = "";
+      theme = theme === "dark" ? "light" : "dark";
+      applyTheme();
+      save();
+    });
+
+    for (const input of colorInputs) {
+      input.addEventListener("input", () => {
+        colorPreset = "";
+        colorSettings[input.dataset.colorSetting] = input.value;
+        applyColorSettings();
+        save();
+      });
+    }
+
+    resetColorsBtn.addEventListener("click", () => {
+      colorSettings = {};
+      colorPreset = "";
+      applyColorSettings();
+      save();
+      showToast("Colors reset", "The color settings were reset for the current theme.");
+    });
+
+    soundUrlInput.addEventListener("change", () => {
+      setSoundUrl(soundUrlInput.value);
+      if (soundUrl) {
+        showToast("Sound URL saved", "This sound will play when a task completes.");
+      }
+    });
+
+    soundUrlInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        setSoundUrl(soundUrlInput.value);
+        if (soundUrl) {
+          notify("Sound URL saved", "Testing the selected task-complete sound.");
+        }
+      }
+    });
+
+    clearSoundUrlBtn.addEventListener("click", () => {
+      setSoundUrl("");
+      showToast("Sound URL cleared", "The built-in tone will be used.");
+    });
+
+    testAlertBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      notify("Test alert", "Sound and screen flash are working.");
+    });
+
+    let scaleUpdatePending = false;
+
+    function setScale(value, shouldSave = false) {
+      pxPerMinute = Number(value);
+      scaleSlider.value = String(pxPerMinute);
+      playModeScaleSlider.value = String(pxPerMinute);
+
+      if (scaleUpdatePending) return;
+
+      scaleUpdatePending = true;
+      requestAnimationFrame(() => {
+        scaleUpdatePending = false;
+        updateTaskSizing();
+        updateTimeVisuals();
+        if (shouldSave) save();
+      });
+    }
+
+    scaleSlider.addEventListener("input", () => {
+      setScale(scaleSlider.value, false);
+    });
+
+    scaleSlider.addEventListener("change", () => {
+      setScale(scaleSlider.value, true);
+    });
+
+    playModeScaleSlider.addEventListener("input", () => {
+      setScale(playModeScaleSlider.value, false);
+    });
+
+    playModeScaleSlider.addEventListener("change", () => {
+      setScale(playModeScaleSlider.value, true);
+    });
+
+    window.addEventListener("pointermove", (event) => {
+      if (!resizing) return;
+      const task = tasks.find(t => t.id === resizing.id);
+      if (!task) return;
+
+      const deltaY = event.clientY - resizing.startY;
+      const deltaMinutes = Math.round(deltaY / pxPerMinute);
+      const newMinutes = clampMinutes(resizing.startMinutes + deltaMinutes);
+      if (newMinutes !== task.minutes && !scheduleError({ ...task, minutes: newMinutes })) {
+        pauseForChange();
+        task.minutes = newMinutes;
+        updateTaskSizing();
+        updateTimeVisuals();
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!resizing) return;
+      const taskEl = taskList.querySelector(`[data-id="${CSS.escape(resizing.id)}"]`);
+      if (taskEl) taskEl.classList.remove("resizing");
+      resizing = null;
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+      save();
+      renderPlanner();
+      updateTimeVisuals();
+    });
+
+    document.addEventListener("dragend", () => {
+      draggedId = null;
+      document.getElementById("timelineDropHint").style.display = "none";
+      document.querySelectorAll(".drop-target").forEach(el => el.classList.remove("drop-target"));
+      document.querySelectorAll(".dragging-task").forEach(el => el.classList.remove("dragging-task"));
+    });
+
+    window.addEventListener("focus", () => {
+      updateTimeVisuals();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        updateTimeVisuals();
+      } else if (isRunning) {
+        saveRunningProgressSnapshot();
+      }
+    });
+
+    function dateKey(value) {
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+    }
+
+    function validDate(value) {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+      const date = new Date(`${value}T12:00:00`);
+      return !Number.isNaN(date.getTime()) && dateKey(date) === value ? value : null;
+    }
+
+    function addDays(value, amount) {
+      const date = new Date(`${value}T12:00:00`);
+      date.setDate(date.getDate() + amount);
+      return dateKey(date);
+    }
+
+    function dayDistance(a, b) {
+      return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+    }
+
+    function timeMinutes(value) {
+      if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+      const [hours, minutes] = value.split(":").map(Number);
+      return hours * 60 + minutes;
+    }
+
+    function minuteTime(value) {
+      value = Math.max(0, Math.min(1439, Math.round(value)));
+      return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+    }
+
+    function simpleToday() {
+      const today = dateKey(new Date());
+      if (simple.date !== today) {
+        simple = { date: today, tasks: [], state: { startTime: null, elapsedMs: 0 } };
+        if (activeTab === "simple") {
+          tasks = [];
+          accumulatedElapsedMs = 0;
+          isRunning = false;
+          runStartedAtMs = null;
+          lastElapsedForNotifications = null;
+        }
+      }
+      return simple;
+    }
+
+    function timelineDay() {
+      return activeTab === "simple" ? simpleToday().date : selectedDay;
+    }
+
+    function currentTaskPool() {
+      return activeTab === "simple" ? simpleToday().tasks : allTasks;
+    }
+
+    function dayState() {
+      if (activeTab === "simple") return simpleToday().state;
+      return days[selectedDay] ||= { startTime: null, elapsedMs: 0 };
+    }
+
+    function rememberDay() {
+      dayState().elapsedMs = Math.max(0, getActiveElapsedMs());
+    }
+
+    function pauseForChange() {
+      accumulatedElapsedMs = getActiveElapsedMs();
+      isRunning = false;
+      runStartedAtMs = null;
+      lastElapsedForNotifications = null;
+    }
+
+    function refreshTimeline() {
+      tasks = currentTaskPool().filter(t => !t.completedAt && t.scheduledDay === timelineDay() && t.onTimeline)
+        .sort((a, b) => (timeMinutes(a.scheduledTime) ?? 0) - (timeMinutes(b.scheduledTime) ?? 0) || a.order - b.order);
+      accumulatedElapsedMs = Math.min(accumulatedElapsedMs, getTotalMs());
+      lastTimelineRenderKey = "";
+    }
+
+    function normalizeTask(raw, legacy = false) {
+      const priority = ["low", "normal", "high", "urgent"].includes(raw.priority) ? raw.priority : "normal";
+      const recurrence = raw.recurrence && ["daily", "weekly", "monthly", "yearly"].includes(raw.recurrence.frequency)
+        ? { frequency: raw.recurrence.frequency, interval: Math.min(365, Math.max(1, Math.round(Number(raw.recurrence.interval) || 1))) } : null;
+      const scheduledDay = validDate(raw.scheduledDay) || (legacy ? dateKey(new Date()) : null);
+      return {
+        id: typeof raw.id === "string" && raw.id ? raw.id : makeId(),
+        name: String(raw.name || "Untitled task"), minutes: clampMinutes(raw.minutes), priority,
+        dueDate: validDate(raw.dueDate), occursOn: validDate(raw.occursOn), scheduledDay,
+        scheduledTime: scheduledDay && timeMinutes(raw.scheduledTime) !== null ? raw.scheduledTime : null,
+        onTimeline: Boolean(scheduledDay && (legacy || raw.onTimeline || timeMinutes(raw.scheduledTime) !== null)),
+        blockers: Array.isArray(raw.blockers) ? raw.blockers.filter(b => b && (typeof b === "string" || typeof b.text === "string"))
+          .map(b => ({ id: typeof b.id === "string" ? b.id : makeId(), text: typeof b === "string" ? b : b.text, resolved: Boolean(b.resolved) })) : [],
+        recurrence, recurrenceAnchor: Math.min(31, Math.max(1, Number(raw.recurrenceAnchor) || Number((validDate(raw.occursOn) || scheduledDay || dateKey(new Date())).slice(8)))),
+        seriesId: typeof raw.seriesId === "string" ? raw.seriesId : null,
+        nextOccurrenceId: typeof raw.nextOccurrenceId === "string" ? raw.nextOccurrenceId : null,
+        completedAt: typeof raw.completedAt === "string" && Number.isFinite(Date.parse(raw.completedAt)) ? raw.completedAt : null,
+        createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+        order: Number.isFinite(raw.order) ? raw.order : allTasks.length
+      };
+    }
+
+    function snapshot() {
+      return { version: 15, exportedAt: new Date().toISOString(), allTasks, days, selectedDay, routines, simple: simpleToday(),
+        pxPerMinute, theme, colorSettings, colorPreset, soundUrl, ui: { activeTab, taskDaysHidden, availableTasksHidden } };
+    }
+
+    function applySnapshot(saved) {
+      if (!saved || typeof saved !== "object" || (!Array.isArray(saved.allTasks) && !Array.isArray(saved.tasks))) {
+        throw new Error("This file does not contain a Task Time Manager backup.");
+      }
+      if (saved.version && saved.version > 15) throw new Error("This backup needs a newer version of Task Time Manager.");
+      const legacy = !Array.isArray(saved.allTasks);
+      const source = legacy ? saved.tasks : saved.allTasks;
+      if (source.some(t => !t || typeof t !== "object" || Array.isArray(t) || typeof t.name !== "string")) {
+        throw new Error("The backup contains an invalid task.");
+      }
+      const newTasks = source.map((t, i) => normalizeTask({ ...t, order: Number.isFinite(t.order) ? t.order : i }, legacy));
+      if (new Set(newTasks.map(t => t.id)).size !== newTasks.length) throw new Error("The backup has duplicate task IDs.");
+      const newDays = Object.create(null);
+      if (saved.days && typeof saved.days === "object") {
+        for (const [key, value] of Object.entries(saved.days)) {
+          if (validDate(key) && value && typeof value === "object") newDays[key] = {
+            startTime: timeMinutes(value.startTime) !== null ? value.startTime : null,
+            elapsedMs: Number.isFinite(value.elapsedMs) ? Math.max(0, value.elapsedMs) : 0
+          };
+        }
+      }
+      if (legacy) newDays[dateKey(new Date())] = { startTime: null, elapsedMs: Math.max(0, Number(saved.accumulatedElapsedMs) || 0) };
+      // Validate imported time slots before changing the live data.
+      for (const task of newTasks.filter(t => t.onTimeline && !t.completedAt && t.scheduledTime)) {
+        const start = timeMinutes(task.scheduledTime);
+        if (start + task.minutes > 1440) throw new Error(`“${task.name}” runs past midnight.`);
+        const conflict = newTasks.some(other => other.id !== task.id && !other.completedAt && other.onTimeline && other.scheduledDay === task.scheduledDay && other.scheduledTime
+          && start < timeMinutes(other.scheduledTime) + other.minutes && start + task.minutes > timeMinutes(other.scheduledTime));
+        if (conflict) throw new Error("The backup contains overlapping scheduled tasks.");
+        const state = newDays[task.scheduledDay] ||= { startTime: task.scheduledTime, elapsedMs: 0 };
+        if (!state.startTime || timeMinutes(state.startTime) > start) state.startTime = task.scheduledTime;
+      }
+      const newRoutines = Array.isArray(saved.routines) ? saved.routines.filter(r => r && Array.isArray(r.tasks)).map(r => ({
+        id: typeof r.id === "string" ? r.id : makeId(), name: String(r.name || "Untitled routine"),
+        tasks: r.tasks.filter(t => t && typeof t === "object").map(t => ({ name: String(t.name || "Untitled task"), minutes: clampMinutes(t.minutes) }))
+      })) : [];
+      const today = dateKey(new Date());
+      const newSimple = { date: today, tasks: [], state: { startTime: null, elapsedMs: 0 } };
+      if (saved.simple?.date === today) {
+        if (!Array.isArray(saved.simple.tasks) || saved.simple.tasks.some(t => !t || typeof t.name !== "string")) {
+          throw new Error("The backup contains an invalid Simple task.");
+        }
+        newSimple.tasks = saved.simple.tasks.map((t, i) => normalizeTask({ ...t, order: i, scheduledDay: today,
+          onTimeline: true, recurrence: null, blockers: [], dueDate: null, occursOn: null, completedAt: null }, false));
+        if (new Set(newSimple.tasks.map(t => t.id)).size !== newSimple.tasks.length) throw new Error("The backup has duplicate Simple task IDs.");
+        for (const task of newSimple.tasks.filter(t => t.scheduledTime)) {
+          const start = timeMinutes(task.scheduledTime);
+          if (start + task.minutes > 1440 || newSimple.tasks.some(t => t.id !== task.id && t.scheduledTime
+            && start < timeMinutes(t.scheduledTime) + t.minutes && start + task.minutes > timeMinutes(t.scheduledTime))) {
+            throw new Error("The backup contains invalid Simple task times.");
+          }
+        }
+        const state = saved.simple.state;
+        newSimple.state = { startTime: timeMinutes(state?.startTime) !== null ? state.startTime : null,
+          elapsedMs: Number.isFinite(state?.elapsedMs) ? Math.max(0, state.elapsedMs) : 0 };
+        const firstTime = newSimple.tasks.filter(t => t.scheduledTime).map(t => t.scheduledTime).sort()[0];
+        if (firstTime && (!newSimple.state.startTime || newSimple.state.startTime > firstTime)) newSimple.state.startTime = firstTime;
+      }
+      allTasks = newTasks;
+      simple = newSimple;
+      days = newDays;
+      routines = newRoutines;
+      selectedDay = validDate(saved.selectedDay) || dateKey(new Date());
+      activeTab = ["tasks", "scheduler", "simple"].includes(saved.ui?.activeTab) ? saved.ui.activeTab : "scheduler";
+      daysStart = selectedDay;
+      taskDaysHidden = saved.ui?.taskDaysHidden === true;
+      availableTasksHidden = saved.ui?.availableTasksHidden === true;
+      accumulatedElapsedMs = dayState().elapsedMs;
+      isRunning = false;
+      runStartedAtMs = null;
+      lastElapsedForNotifications = null;
+      if (Number.isFinite(saved.pxPerMinute)) pxPerMinute = Math.min(25, Math.max(2, saved.pxPerMinute));
+      if (["dark", "light"].includes(saved.theme)) theme = saved.theme;
+      colorSettings = {};
+      colorPreset = Object.hasOwn(colorPresets, saved.colorPreset) ? saved.colorPreset : "";
+      if (saved.colorSettings && typeof saved.colorSettings === "object") {
+        for (const key of Object.keys(getDefaultColorSettings())) {
+          if (/^#[a-f\d]{6}$/i.test(saved.colorSettings[key])) colorSettings[key] = saved.colorSettings[key];
+        }
+      }
+      soundUrl = typeof saved.soundUrl === "string" ? saved.soundUrl : "";
+      refreshTimeline();
+    }
+
+    function nextOccurrence(base, recurrence, anchor) {
+      if (recurrence.frequency === "daily") return addDays(base, recurrence.interval);
+      if (recurrence.frequency === "weekly") return addDays(base, recurrence.interval * 7);
+      const date = new Date(`${base}T12:00:00`);
+      const day = anchor || date.getDate();
+      date.setDate(1);
+      date.setMonth(date.getMonth() + recurrence.interval * (recurrence.frequency === "yearly" ? 12 : 1));
+      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      date.setDate(Math.min(day, lastDay));
+      return dateKey(date);
+    }
+
+    function selectDay(day) {
+      if (!validDate(day)) return;
+      if (activeTab === "simple") switchTab("scheduler");
+      pauseForChange();
+      rememberDay();
+      selectedDay = day;
+      if (day < daysStart || day > addDays(daysStart, 6)) daysStart = day;
+      accumulatedElapsedMs = dayState().elapsedMs;
+      refreshTimeline();
+      save();
+      renderPlanner();
+      renderTaskList();
+    }
+
+    function assignDay(task, day) {
+      let elapsed = getActiveElapsedMs();
+      const index = tasks.findIndex(t => t.id === task.id);
+      if (index >= 0 && !dayState().startTime) {
+        const { startMs, endMs } = getTaskBounds(index);
+        if (elapsed >= endMs) elapsed -= task.minutes * 60000;
+        else if (elapsed >= startMs) elapsed = startMs;
+      }
+      pauseForChange();
+      accumulatedElapsedMs = elapsed;
+      task.scheduledDay = day || null;
+      task.scheduledTime = null;
+      task.onTimeline = false;
+      refreshTimeline();
+      save();
+      renderPlanner();
+      renderTaskList();
+    }
+
+    function scheduleError(task) {
+      if (!task.onTimeline || !task.scheduledDay || !task.scheduledTime) return "";
+      const start = timeMinutes(task.scheduledTime);
+      if (start + task.minutes > 1440) return "The task must end by midnight. Choose an earlier time or a shorter estimate.";
+      const conflict = currentTaskPool().find(t => t.id !== task.id && !t.completedAt && t.onTimeline && t.scheduledDay === task.scheduledDay && t.scheduledTime
+        && start < timeMinutes(t.scheduledTime) + t.minutes && start + task.minutes > timeMinutes(t.scheduledTime));
+      return conflict ? `This time overlaps “${conflict.name}”. Choose a free time on the timeline.` : "";
+    }
+
+    function freezeTimeline(day = timelineDay()) {
+      const state = activeTab === "simple" ? dayState() : (days[day] ||= { startTime: null, elapsedMs: 0 });
+      if (state.startTime) return;
+      const group = currentTaskPool().filter(t => !t.completedAt && t.onTimeline && t.scheduledDay === day).sort((a, b) => a.order - b.order);
+      const start = day === selectedDay ? getScheduleStartDate(getActiveElapsedMs()) : new Date(Date.now() - state.elapsedMs);
+      const origin = start.getHours() * 60 + start.getMinutes();
+      let cursor = origin;
+      const placements = group.map(task => {
+        const placement = { task, minute: cursor };
+        cursor += task.minutes;
+        return placement;
+      });
+      if (placements.some(({ task, minute }) => minute + task.minutes > 1440)) {
+        throw new Error("This plan runs past midnight. Set an earlier timeline start first.");
+      }
+      state.startTime = minuteTime(origin);
+      for (const { task, minute } of placements) task.scheduledTime = minuteTime(minute);
+    }
+
+    function planTimelineDrop(task, requestedMinute = null) {
+      const start = getScheduleStartDate(getActiveElapsedMs());
+      const origin = start.getHours() * 60 + start.getMinutes();
+      const remaining = tasks.filter(t => t.id !== task.id);
+      let index = remaining.length;
+      if (requestedMinute !== null) {
+        const before = remaining.findIndex(t => {
+          const bounds = getTaskBounds(tasks.indexOf(t));
+          return requestedMinute < origin + (bounds.startMs + bounds.endMs) / 120000;
+        });
+        if (before >= 0) index = before;
+      }
+      // Keep the first slot anchored, then pack the new sequence with no internal gaps.
+      const firstMinute = tasks.length ? origin + getTaskBounds(0).startMs / 60000 : requestedMinute ?? origin;
+      const fixed = Boolean(dayState().startTime) || (!tasks.length && requestedMinute !== null);
+      const sequence = [...remaining];
+      sequence.splice(index, 0, task);
+      return createTimelinePlan(sequence, firstMinute, fixed, origin, index);
+    }
+
+    function createTimelinePlan(sequence, firstMinute, fixed, origin, index = 0) {
+      let cursor = firstMinute;
+      const placements = sequence.map(item => {
+        const placement = { task: item, minute: cursor };
+        cursor += item.minutes;
+        return placement;
+      });
+      const error = fixed && (firstMinute < 0 || firstMinute >= 1440 || cursor > 1440)
+        ? "These tasks would run past midnight. Choose an earlier timeline start or move a task to another day." : "";
+      return { origin, fixed, placements, index, minute: placements[index].minute, error };
+    }
+
+    function placeOnTimeline(task, requestedMinute = null) {
+      if (!task || task.completedAt) return;
+      commitTimelinePlan(planTimelineDrop(task, requestedMinute));
+    }
+
+    function addSimpleTask(task) {
+      simpleToday();
+      const now = new Date();
+      const currentMinute = now.getHours() * 60 + now.getMinutes();
+      const start = getScheduleStartDate(getActiveElapsedMs());
+      const origin = timeMinutes(dayState().startTime) ?? start.getHours() * 60 + start.getMinutes();
+      const minute = Math.max(currentMinute, tasks.length ? origin + getTotalMinutes() : currentMinute);
+      if (minute + task.minutes > 1440) {
+        showToast("Task does not fit today", "Choose a shorter estimate or use Scheduler to plan another day.");
+        return false;
+      }
+      // Anchor a floating queue before appending so every task retains its projected start.
+      if (!dayState().startTime && tasks.length) freezeTimeline();
+      if (!dayState().startTime || !tasks.length) dayState().startTime = minuteTime(tasks.length ? origin : minute);
+      Object.assign(task, { scheduledDay: timelineDay(), scheduledTime: minuteTime(minute), onTimeline: true,
+        order: Math.max(-1, ...tasks.map(t => t.order)) + 1 });
+      simple.tasks.push(task);
+      refreshTimeline();
+      return true;
+    }
+
+    function removeSimpleTask(id, completed = false) {
+      const task = simpleToday().tasks.find(t => t.id === id);
+      if (!task) return;
+      const wasRunning = isRunning;
+      let elapsed = getActiveElapsedMs();
+      if (!dayState().startTime) {
+        const { startMs, endMs } = getTaskBounds(tasks.indexOf(task));
+        if (elapsed >= endMs) elapsed -= task.minutes * 60000;
+        else if (elapsed >= startMs) elapsed = startMs;
+      }
+      pauseForChange();
+      accumulatedElapsedMs = elapsed;
+      simple.tasks = simple.tasks.filter(t => t.id !== id);
+      refreshTimeline();
+      if (wasRunning && tasks.length && accumulatedElapsedMs < getTotalMs()) {
+        isRunning = true;
+        runStartedAtMs = Date.now();
+        lastElapsedForNotifications = accumulatedElapsedMs;
+      }
+      save(); renderPlanner(); renderTaskList();
+      showToast(completed ? "Simple task completed" : "Simple task deleted", task.name);
+    }
+
+    function openSimpleTaskEditor(id) {
+      const task = simpleToday().tasks.find(t => t.id === id);
+      if (!task) return;
+      simpleEditorTaskId = id;
+      const fields = document.getElementById("simpleTaskEditor").elements;
+      fields.name.value = task.name;
+      fields.minutes.value = task.minutes;
+      const bounds = getTaskBounds(tasks.indexOf(task));
+      const start = new Date(getScheduleStartDate(getActiveElapsedMs()).getTime() + bounds.startMs);
+      fields.time.value = task.scheduledTime || minuteTime(start.getHours() * 60 + start.getMinutes());
+      document.getElementById("simpleEditorError").textContent = "";
+      document.getElementById("simpleTaskDialog").showModal();
+      fields.name.focus();
+    }
+
+    function saveSimpleTaskEditor(event) {
+      event.preventDefault();
+      const task = simpleToday().tasks.find(t => t.id === simpleEditorTaskId);
+      const fields = event.currentTarget.elements;
+      const errorEl = document.getElementById("simpleEditorError");
+      if (!task) { document.getElementById("simpleTaskDialog").close(); return; }
+      if (!fields.name.value.trim() || !Number.isFinite(Number(fields.minutes.value)) || Number(fields.minutes.value) < 1) {
+        errorEl.textContent = "Enter a name and a positive estimate.";
+        return;
+      }
+      const candidate = { ...task, name: fields.name.value.trim(), minutes: clampMinutes(fields.minutes.value), scheduledTime: fields.time.value };
+      const oldState = { ...dayState() };
+      const oldTimes = simple.tasks.map(t => [t, t.scheduledTime]);
+      try {
+        freezeTimeline();
+        const error = scheduleError(candidate);
+        if (error) throw new Error(error);
+      } catch (error) {
+        simple.state = oldState;
+        oldTimes.forEach(([item, time]) => item.scheduledTime = time);
+        errorEl.textContent = error.message;
+        return;
+      }
+      pauseForChange();
+      Object.assign(task, candidate);
+      if (timeMinutes(task.scheduledTime) < timeMinutes(dayState().startTime)) dayState().startTime = task.scheduledTime;
+      refreshTimeline(); save(); renderPlanner(); renderTaskList();
+      document.getElementById("simpleTaskDialog").close();
+    }
+
+    function scheduleAllUnscheduled() {
+      const pending = allTasks.filter(t => !t.completedAt && t.scheduledDay === selectedDay && !t.onTimeline);
+      if (!pending.length) return;
+      const start = getScheduleStartDate(getActiveElapsedMs());
+      const origin = start.getHours() * 60 + start.getMinutes();
+      const firstMinute = tasks.length ? origin + getTaskBounds(0).startMs / 60000 : origin;
+      commitTimelinePlan(createTimelinePlan([...tasks, ...pending], firstMinute, Boolean(dayState().startTime), origin));
+    }
+
+    function commitTimelinePlan(plan) {
+      if (plan.error) {
+        showToast("Could not schedule task", plan.error);
+        return;
+      }
+      pauseForChange();
+      if (plan.fixed && (!dayState().startTime || timeMinutes(dayState().startTime) > plan.placements[0].minute)) {
+        dayState().startTime = minuteTime(plan.placements[0].minute);
+      }
+      plan.placements.forEach(({ task: item, minute }, index) => {
+        item.scheduledDay = timelineDay();
+        item.onTimeline = true;
+        item.scheduledTime = plan.fixed ? minuteTime(minute) : null;
+        item.order = index;
+      });
+      refreshTimeline();
+      save();
+      renderPlanner();
+      renderTaskList();
+    }
+
+    function openTaskEditor(id = null) {
+      if (activeTab === "simple") {
+        openSimpleTaskEditor(id);
+        return;
+      }
+      const task = allTasks.find(t => t.id === id);
+      editorTaskId = task?.id || null;
+      const editor = document.getElementById("taskEditor");
+      editor.reset();
+      const fields = editor.elements;
+      document.getElementById("editorHeading").textContent = task ? "Edit task" : "New task";
+      for (const key of ["name", "minutes", "priority", "dueDate", "occursOn", "scheduledDay", "scheduledTime"]) {
+        fields[key].value = task?.[key] ?? (key === "minutes" ? "15" : key === "priority" ? "normal" : "");
+      }
+      // A floating timer has no fixed time. Display its current projected time for editing.
+      if (task?.onTimeline && !task.scheduledTime) {
+        const state = days[task.scheduledDay] || { startTime: null, elapsedMs: 0 };
+        const start = new Date(Date.now() - (task.scheduledDay === selectedDay ? getActiveElapsedMs() : state.elapsedMs));
+        const before = allTasks.filter(t => !t.completedAt && t.onTimeline && t.scheduledDay === task.scheduledDay && t.order < task.order)
+          .reduce((sum, t) => sum + t.minutes, 0);
+        fields.scheduledTime.value = minuteTime(start.getHours() * 60 + start.getMinutes() + before);
+      }
+      fields.frequency.value = task?.recurrence?.frequency || "none";
+      fields.interval.value = task?.recurrence?.interval || 1;
+      updateRecurrenceHelp();
+      fields.blockers.value = task?.blockers.map(b => `${b.resolved ? "[x] " : ""}${b.text}`).join("\n") || "";
+      document.getElementById("editorError").textContent = "";
+      document.getElementById("taskDialog").showModal();
+      fields.name.focus();
+    }
+
+    function updateRecurrenceHelp() {
+      const fields = document.getElementById("taskEditor").elements;
+      const units = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
+      const unit = units[fields.frequency.value];
+      const interval = Math.max(1, Number(fields.interval.value) || 1);
+      fields.interval.disabled = !unit;
+      document.getElementById("repeatIntervalUnit").textContent = unit ? `${unit}${interval === 1 ? "" : "s"}` : "";
+      document.getElementById("repeatIntervalHint").textContent = unit
+        ? `Repeats every ${interval} ${unit}${interval === 1 ? "" : "s"}. Completing this task creates the next occurrence.`
+        : "Choose Daily, Weekly, Monthly or Yearly to set a repeat interval.";
+    }
+
+    function saveTaskEditor(event) {
+      event.preventDefault();
+      const fields = event.currentTarget.elements;
+      const existing = allTasks.find(t => t.id === editorTaskId);
+      const errorEl = document.getElementById("editorError");
+      if (!fields.name.value.trim()) { errorEl.textContent = "Enter a task name."; return; }
+      if (fields.scheduledTime.value && !fields.scheduledDay.value) {
+        errorEl.textContent = "Choose a planned day before setting a time.";
+        return;
+      }
+      const blockers = fields.blockers.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const resolved = /^\[x\]\s*/i.test(line);
+        const text = line.replace(/^\[x\]\s*/i, "");
+        return { id: existing?.blockers.find(b => b.text === text)?.id || makeId(), text, resolved };
+      });
+      const task = normalizeTask({ ...existing, id: existing?.id || makeId(),
+        name: fields.name.value.trim(), minutes: Number(fields.minutes.value), priority: fields.priority.value,
+        dueDate: fields.dueDate.value, occursOn: fields.occursOn.value, scheduledDay: fields.scheduledDay.value,
+        scheduledTime: fields.scheduledTime.value, onTimeline: Boolean(fields.scheduledTime.value), blockers,
+        recurrence: fields.frequency.value === "none" ? null : { frequency: fields.frequency.value, interval: Number(fields.interval.value) },
+        recurrenceAnchor: fields.occursOn.value !== (existing?.occursOn || "") ? Number(fields.occursOn.value.slice(8)) : existing?.recurrenceAnchor }, false);
+      if (!task.name) { errorEl.textContent = "Enter a task name."; return; }
+      const targetDay = task.scheduledDay;
+      const oldState = days[targetDay] ? { ...days[targetDay] } : null;
+      const oldTimes = allTasks.filter(t => t.scheduledDay === targetDay).map(t => [t, t.scheduledTime]);
+      try {
+        if (task.onTimeline && allTasks.some(t => !t.completedAt && t.onTimeline && t.scheduledDay === targetDay)) freezeTimeline(targetDay);
+        const error = scheduleError(task);
+        if (error) throw new Error(error);
+      } catch (error) {
+        if (oldState) days[targetDay] = oldState;
+        else delete days[targetDay];
+        oldTimes.forEach(([t, time]) => t.scheduledTime = time);
+        errorEl.textContent = error.message;
+        return;
+      }
+      pauseForChange();
+      if (task.onTimeline) {
+        const state = days[task.scheduledDay] ||= { startTime: task.scheduledTime, elapsedMs: 0 };
+        if (!state.startTime || timeMinutes(task.scheduledTime) < timeMinutes(state.startTime)) state.startTime = task.scheduledTime;
+      }
+      if (existing) Object.assign(existing, task);
+      else allTasks.push(task);
+      refreshTimeline();
+      save();
+      document.getElementById("taskDialog").close();
+      renderPlanner();
+      renderTaskList();
+    }
+
+    function humanDay(day) {
+      return new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function makeTaskCard(task, dayView = false, compact = false) {
+      const card = document.createElement("article");
+      card.className = "planner-card";
+      card.dataset.taskId = task.id;
+      card.draggable = !task.completedAt;
+      card.innerHTML = `<div><strong></strong><span class="priority-badge"></span><div class="card-meta"></div></div><div class="card-actions"></div>`;
+      card.querySelector("strong").textContent = task.name;
+      const badge = card.querySelector(".priority-badge");
+      badge.textContent = task.priority;
+      badge.classList.add(`priority-${task.priority}`);
+      const details = [`${task.minutes} min`];
+      if (task.dueDate) details.push(`Due ${humanDay(task.dueDate)}`);
+      if (task.occursOn) details.push(`Occurs ${humanDay(task.occursOn)}`);
+      details.push(task.scheduledDay ? `Planned ${humanDay(task.scheduledDay)}${task.onTimeline ? ` · ${task.scheduledTime || "on timeline"}` : " · no time"}` : "Unplanned");
+      if (task.recurrence) {
+        const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[task.recurrence.frequency];
+        details.push(`Repeats every ${task.recurrence.interval} ${unit}${task.recurrence.interval === 1 ? "" : "s"}`);
+      }
+      if (task.completedAt) details.push(`Completed ${new Date(task.completedAt).toLocaleString()}`);
+      const meta = card.querySelector(".card-meta");
+      meta.textContent = details.join(" · ");
+      meta.classList.toggle("overdue", !task.completedAt && Boolean(task.dueDate && task.dueDate < dateKey(new Date())));
+      const actions = card.querySelector(".card-actions");
+      const addAction = (label, callback) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", callback);
+        actions.appendChild(button);
+      };
+      if (task.completedAt) {
+        addAction("Restore", () => {
+          task.completedAt = null;
+          task.onTimeline = false;
+          task.scheduledTime = null;
+          save(); renderPlanner();
+        });
+      } else {
+        if (dayView) addAction("Add to timeline", () => placeOnTimeline(task));
+        else if (task.scheduledDay !== selectedDay) addAction(task.scheduledDay ? "Move to day" : "Add to day", () => assignDay(task, selectedDay));
+        addAction("Edit", () => openTaskEditor(task.id));
+        if (!compact) addAction("Complete", () => doneTask(task.id));
+        if (task.scheduledDay && !compact) addAction("Unplan", () => assignDay(task, null));
+      }
+      if (task.blockers.length && !compact) {
+        const list = document.createElement("div");
+        list.className = "blocker-list";
+        for (const blocker of task.blockers) {
+          const label = document.createElement("label");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = blocker.resolved;
+          checkbox.disabled = Boolean(task.completedAt);
+          checkbox.addEventListener("change", () => { blocker.resolved = checkbox.checked; save(); renderPlanner(); updateTaskSizing(); });
+          label.append(checkbox, document.createTextNode(blocker.text));
+          list.appendChild(label);
+        }
+        card.appendChild(list);
+      }
+      card.addEventListener("dragstart", event => {
+        draggedId = task.id;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", task.id);
+      });
+      return card;
+    }
+
+    function renderPlanner() {
+      const today = dateKey(new Date());
+      const search = document.getElementById("taskSearch").value.toLowerCase();
+      const filter = document.getElementById("taskFilter").value;
+      const sort = document.getElementById("taskSort").value;
+      let visible = allTasks.filter(t => Boolean(t.completedAt) === showingArchive
+        && `${t.name} ${t.blockers.map(b => b.text).join(" ")}`.toLowerCase().includes(search)
+        && (showingArchive || filter === "all" || filter === "unscheduled" && !t.scheduledDay || filter === "day" && t.scheduledDay === selectedDay
+          || filter === "overdue" && t.dueDate && t.dueDate < today || filter === "blocked" && t.blockers.some(b => !b.resolved)));
+      const priorities = { urgent: 0, high: 1, normal: 2, low: 3 };
+      visible.sort((a, b) => showingArchive ? b.completedAt.localeCompare(a.completedAt)
+        : sort === "name" ? a.name.localeCompare(b.name)
+        : sort === "due" ? (a.dueDate || "9999").localeCompare(b.dueDate || "9999")
+        : sort === "occurs" ? (a.occursOn || "9999").localeCompare(b.occursOn || "9999")
+        : priorities[a.priority] - priorities[b.priority] || (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
+      const unplanned = showingArchive ? [] : visible.filter(t => !t.scheduledDay);
+      const planned = showingArchive ? [] : visible.filter(t => t.scheduledDay);
+      for (const [id, items, emptyMessage] of [
+        ["unplannedTasks", unplanned, "No unplanned tasks match. Add a task above to get started."],
+        ["plannedTasks", planned, "No planned tasks match. Assign a day to a task to see it here."],
+        ["archivedTasks", showingArchive ? visible : [], "No archived tasks match."]
+      ]) {
+        const list = document.getElementById(id);
+        list.replaceChildren(...items.map(t => makeTaskCard(t)));
+        if (!items.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = emptyMessage;
+          list.appendChild(empty);
+        }
+      }
+      document.getElementById("unplannedTasksHeading").textContent = `Unplanned (${unplanned.length})`;
+      document.getElementById("plannedTasksHeading").textContent = `Planned (${planned.length})`;
+      document.getElementById("unplannedTasksSection").hidden = showingArchive;
+      document.getElementById("plannedTasksSection").hidden = showingArchive;
+      document.getElementById("archivedTasks").hidden = !showingArchive;
+      document.getElementById("taskListHeading").textContent = `${showingArchive ? "Archived Tasks" : "Current Tasks"} (${allTasks.filter(t => Boolean(t.completedAt) === showingArchive).length})`;
+      document.getElementById("archiveToggleBtn").textContent = showingArchive ? "Current Tasks" : "Archive";
+      document.getElementById("archiveToggleBtn").setAttribute("aria-pressed", String(showingArchive));
+      document.getElementById("taskFilter").disabled = showingArchive;
+      document.getElementById("selectedDay").value = selectedDay;
+      document.getElementById("schedulerDay").value = selectedDay;
+      document.getElementById("schedulerHeading").textContent = selectedDay === today ? "Today’s schedule" : humanDay(selectedDay);
+      document.getElementById("dayHeading").textContent = humanDay(timelineDay());
+      document.getElementById("dayStartTime").value = dayState().startTime || "";
+      const pending = allTasks.filter(t => !t.completedAt && t.scheduledDay === selectedDay && !t.onTimeline);
+      document.getElementById("unscheduledHeading").textContent = `Unscheduled (${pending.length})`;
+      document.getElementById("scheduleAllBtn").disabled = pending.length === 0;
+      const dayTasks = document.getElementById("dayTasks");
+      dayTasks.replaceChildren(...pending.map(t => makeTaskCard(t, true)));
+      if (!pending.length) dayTasks.innerHTML = `<div class="planner-hint">No unscheduled tasks for this day.</div>`;
+      const availableSearch = document.getElementById("availableTaskSearch").value.toLowerCase();
+      const available = allTasks.filter(t => !t.completedAt && t.scheduledDay !== selectedDay
+        && `${t.name} ${t.blockers.map(b => b.text).join(" ")}`.toLowerCase().includes(availableSearch))
+        .sort((a, b) => priorities[a.priority] - priorities[b.priority]);
+      const availableList = document.getElementById("availableTasks");
+      availableList.replaceChildren(...available.map(t => makeTaskCard(t, false, true)));
+      if (!available.length) availableList.innerHTML = `<div class="planner-hint">No available tasks match. Create a task or search for another.</div>`;
+      document.getElementById("availableTasksHeading").textContent = `Available tasks (${available.length})`;
+      renderDaysStrip(document.getElementById("daysStrip"));
+      renderDaysStrip(document.getElementById("schedulerDaysStrip"));
+      renderWorkspace();
+    }
+
+    function renderDaysStrip(strip) {
+      const today = dateKey(new Date());
+      // Keep each date's button mounted across selection changes so native double-clicks survive the first click.
+      const existing = new Map([...strip.children].map(button => [button.dataset.day, button]));
+      for (let i = 0; i < 7; i++) {
+        const day = addDays(daysStart, i);
+        const planned = allTasks.filter(t => !t.completedAt && t.scheduledDay === day);
+        let button = existing.get(day);
+        if (!button) {
+          button = document.createElement("button");
+          button.type = "button";
+          button.className = "day-cell";
+          button.dataset.day = day;
+          button.innerHTML = "<strong></strong><small></small>";
+          button.addEventListener("click", () => selectDay(day));
+          if (strip.id === "daysStrip") {
+            button.title = "Double-click to open this day in Scheduler";
+            button.addEventListener("dblclick", () => {
+              if (selectedDay !== day) selectDay(day);
+              switchTab("scheduler");
+              document.getElementById("schedulerTab").focus();
+            });
+          }
+          button.addEventListener("dragover", event => { if (draggedId) { event.preventDefault(); button.classList.add("drop-target"); } });
+          button.addEventListener("dragleave", () => button.classList.remove("drop-target"));
+          button.addEventListener("drop", event => {
+            event.preventDefault();
+            button.classList.remove("drop-target");
+            const task = allTasks.find(t => t.id === draggedId && !t.completedAt);
+            if (task) assignDay(task, day);
+          });
+        }
+        existing.delete(day);
+        button.setAttribute("aria-pressed", String(day === selectedDay));
+        button.querySelector("strong").textContent = `${day === today ? "Today · " : ""}${new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: "short", day: "numeric" })}`;
+        button.querySelector("small").textContent = `${planned.length} tasks · ${planned.reduce((sum, t) => sum + t.minutes, 0)} min`;
+        if (strip.children[i] !== button) strip.insertBefore(button, strip.children[i] || null);
+      }
+      for (const button of existing.values()) button.remove();
+    }
+
+    function renderWorkspace() {
+      const tasksActive = activeTab === "tasks";
+      const simpleActive = activeTab === "simple";
+      document.getElementById("taskListPanel").hidden = !tasksActive;
+      document.getElementById("schedulerPanel").hidden = activeTab !== "scheduler";
+      document.getElementById("simplePanel").hidden = !simpleActive;
+      const timelineHost = document.getElementById(simpleActive ? "simpleTimelineHost" : "schedulerTimelineHost");
+      const surface = document.getElementById("timelineSurface");
+      if (surface.parentElement !== timelineHost) timelineHost.appendChild(surface);
+      for (const [id, selected] of [["taskListTab", tasksActive], ["schedulerTab", activeTab === "scheduler"], ["simpleTab", simpleActive]]) {
+        const tab = document.getElementById(id);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      document.getElementById("taskDaysSidebar").hidden = taskDaysHidden;
+      document.getElementById("schedulerTaskSidebar").hidden = availableTasksHidden;
+      document.getElementById("taskListLayout").classList.toggle("sidebar-hidden", taskDaysHidden);
+      document.getElementById("schedulerLayout").classList.toggle("sidebar-hidden", availableTasksHidden);
+      for (const [id, hidden, noun] of [["toggleTaskDaysBtn", taskDaysHidden, "days"], ["toggleAvailableTasksBtn", availableTasksHidden, "tasks"]]) {
+        const button = document.getElementById(id);
+        button.textContent = `${hidden ? "Show" : "Hide"} ${noun}`;
+        button.setAttribute("aria-expanded", String(!hidden));
+      }
+      document.body.classList.toggle("playing-mode", isRunning && !tasksActive);
+      clearBoardBtn.textContent = simpleActive ? "Clear tasks" : "Clear times";
+    }
+
+    function switchTab(tab) {
+      const timelineChanged = (tab === "simple") !== (activeTab === "simple");
+      if (timelineChanged) {
+        pauseForChange();
+        rememberDay();
+      }
+      activeTab = tab;
+      if (timelineChanged) {
+        accumulatedElapsedMs = dayState().elapsedMs;
+        refreshTimeline();
+        renderPlanner();
+        renderTaskList();
+      }
+      renderWorkspace();
+      save();
+    }
+
+    function dropMinute(event) {
+      const originDate = getScheduleStartDate(getActiveElapsedMs());
+      const origin = originDate.getHours() * 60 + originDate.getMinutes();
+      const minute = origin + Math.max(0, event.clientY - board.getBoundingClientRect().top) / pxPerMinute;
+      return tasks.length ? minute : Math.round(minute / 5) * 5;
+    }
+
+    function initializePlanner() {
+      document.getElementById("simpleTaskEditor").addEventListener("submit", saveSimpleTaskEditor);
+      document.getElementById("cancelSimpleEditorBtn").addEventListener("click", () => document.getElementById("simpleTaskDialog").close());
+      const presetSelect = document.getElementById("colorPreset");
+      for (const [id, preset] of Object.entries(colorPresets)) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = preset.name;
+        presetSelect.appendChild(option);
+      }
+      presetSelect.addEventListener("change", () => {
+        const preset = colorPresets[presetSelect.value];
+        if (!preset) {
+          colorPreset = "";
+          save();
+          return;
+        }
+        colorPreset = presetSelect.value;
+        colorSettings = presetColors(preset);
+        theme = preset.theme;
+        applyTheme();
+        save();
+      });
+      document.getElementById("taskEditor").elements.frequency.addEventListener("change", updateRecurrenceHelp);
+      document.getElementById("taskEditor").elements.interval.addEventListener("input", updateRecurrenceHelp);
+      updateRecurrenceHelp();
+      document.getElementById("taskListTab").addEventListener("click", () => switchTab("tasks"));
+      document.getElementById("schedulerTab").addEventListener("click", () => switchTab("scheduler"));
+      document.getElementById("simpleTab").addEventListener("click", () => switchTab("simple"));
+      document.querySelector(".workspace-tabs").addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const tabs = ["tasks", "scheduler", "simple"];
+        const tab = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1)
+          : tabs[(tabs.indexOf(activeTab) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+        switchTab(tab);
+        document.getElementById(tab === "tasks" ? "taskListTab" : tab === "simple" ? "simpleTab" : "schedulerTab").focus();
+      });
+      document.getElementById("toggleTaskDaysBtn").addEventListener("click", () => { taskDaysHidden = !taskDaysHidden; renderWorkspace(); save(); });
+      document.getElementById("toggleAvailableTasksBtn").addEventListener("click", () => { availableTasksHidden = !availableTasksHidden; renderWorkspace(); save(); });
+      document.getElementById("newAvailableTaskBtn").addEventListener("click", () => openTaskEditor());
+      document.getElementById("availableTaskSearch").addEventListener("input", renderPlanner);
+      document.getElementById("scheduleAllBtn").addEventListener("click", scheduleAllUnscheduled);
+      document.getElementById("schedulerDay").addEventListener("change", event => selectDay(event.target.value));
+      document.getElementById("schedulerTodayBtn").addEventListener("click", () => { daysStart = dateKey(new Date()); selectDay(daysStart); });
+      document.getElementById("schedulerPreviousDayBtn").addEventListener("click", () => selectDay(addDays(selectedDay, -1)));
+      document.getElementById("schedulerNextDayBtn").addEventListener("click", () => selectDay(addDays(selectedDay, 1)));
+      document.getElementById("schedulerPreviousDaysBtn").addEventListener("click", () => { daysStart = addDays(daysStart, -7); renderPlanner(); });
+      document.getElementById("schedulerNextDaysBtn").addEventListener("click", () => { daysStart = addDays(daysStart, 7); renderPlanner(); });
+      const unscheduledPanel = document.getElementById("unscheduledPanel");
+      unscheduledPanel.addEventListener("dragover", event => {
+        if (!draggedId) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        unscheduledPanel.classList.add("drop-target");
+      });
+      unscheduledPanel.addEventListener("dragleave", event => {
+        if (!unscheduledPanel.contains(event.relatedTarget)) unscheduledPanel.classList.remove("drop-target");
+      });
+      unscheduledPanel.addEventListener("drop", event => {
+        event.preventDefault();
+        unscheduledPanel.classList.remove("drop-target");
+        const task = allTasks.find(t => t.id === draggedId && !t.completedAt);
+        if (task) assignDay(task, selectedDay);
+      });
+      document.getElementById("newTaskBtn").addEventListener("click", () => openTaskEditor());
+      document.getElementById("cancelEditorBtn").addEventListener("click", () => document.getElementById("taskDialog").close());
+      document.getElementById("taskEditor").addEventListener("submit", saveTaskEditor);
+      document.getElementById("archiveToggleBtn").addEventListener("click", () => { showingArchive = !showingArchive; renderPlanner(); });
+      for (const id of ["taskSearch", "taskFilter", "taskSort"]) document.getElementById(id).addEventListener("input", renderPlanner);
+      document.getElementById("selectedDay").addEventListener("change", event => selectDay(event.target.value));
+      document.getElementById("todayBtn").addEventListener("click", () => { daysStart = dateKey(new Date()); selectDay(daysStart); });
+      document.getElementById("previousDaysBtn").addEventListener("click", () => { daysStart = addDays(daysStart, -7); selectDay(daysStart); });
+      document.getElementById("nextDaysBtn").addEventListener("click", () => { daysStart = addDays(daysStart, 7); selectDay(daysStart); });
+      document.getElementById("dayStartTime").addEventListener("change", event => {
+        const value = event.target.value;
+        if (timeMinutes(value) === null) { renderPlanner(); return; }
+        const origin = timeMinutes(value);
+        const placements = tasks.map((task, i) => ({ task, minute: task.scheduledTime ? timeMinutes(task.scheduledTime) : origin + getTaskBounds(i).startMs / 60000 }));
+        if (placements.some(({ task, minute }) => minute < origin || minute + task.minutes > 1440)) {
+          showToast("Start time unavailable", "The timeline start must be before all tasks, and tasks must end by midnight.");
+          renderPlanner(); return;
+        }
+        pauseForChange();
+        dayState().startTime = value;
+        placements.forEach(({ task, minute }) => task.scheduledTime = minuteTime(minute));
+        accumulatedElapsedMs = 0;
+        refreshTimeline(); save(); renderPlanner(); renderTaskList();
+      });
+      document.getElementById("floatingTimeBtn").addEventListener("click", () => {
+        pauseForChange();
+        tasks.forEach((task, i) => { task.scheduledTime = null; task.order = i; });
+        dayState().startTime = null;
+        accumulatedElapsedMs = 0;
+        refreshTimeline(); save(); renderPlanner(); renderTaskList();
+      });
+      board.addEventListener("dragover", event => {
+        if (!draggedId || resizing) return;
+        const task = currentTaskPool().find(t => t.id === draggedId && !t.completedAt);
+        if (!task) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const hint = document.getElementById("timelineDropHint");
+        if (task.scheduledDay !== timelineDay()) {
+          hint.style.display = "none";
+          unscheduledPanel.classList.add("drop-target");
+          return;
+        }
+        unscheduledPanel.classList.remove("drop-target");
+        const plan = planTimelineDrop(task, dropMinute(event));
+        hint.style.display = "block";
+        hint.style.top = `${Math.max(0, plan.minute - plan.origin) * pxPerMinute}px`;
+        const label = document.createElement("span");
+        label.textContent = plan.error ? "Cannot fit before midnight" : `Insert here · ${minuteTime(plan.minute)} · following tasks shift`;
+        hint.replaceChildren(label);
+      });
+      board.addEventListener("dragleave", event => {
+        if (!board.contains(event.relatedTarget)) {
+          document.getElementById("timelineDropHint").style.display = "none";
+          unscheduledPanel.classList.remove("drop-target");
+        }
+      });
+      board.addEventListener("drop", event => {
+        event.preventDefault();
+        document.getElementById("timelineDropHint").style.display = "none";
+        unscheduledPanel.classList.remove("drop-target");
+        const task = currentTaskPool().find(t => t.id === draggedId && !t.completedAt);
+        if (task?.scheduledDay === timelineDay()) placeOnTimeline(task, dropMinute(event));
+        else if (task) assignDay(task, selectedDay);
+      });
+      document.getElementById("exportBtn").addEventListener("click", () => {
+        rememberDay();
+        const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `task-time-manager-${dateKey(new Date())}.json`;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      const importFile = document.getElementById("importFile");
+      document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+      importFile.addEventListener("change", async () => {
+        const file = importFile.files[0];
+        if (!file) return;
+        try {
+          const saved = JSON.parse(await file.text());
+          // Validate without changing the current app; applySnapshot commits only after validation.
+          if ((allTasks.length || simpleToday().tasks.length) && !confirm("Replace all tasks, today's Simple queue, archive, day schedules, and routines with this JSON backup? Export your current data first if needed.")) return;
+          applySnapshot(saved);
+          save(); applyTheme(); renderRoutineOptions(); renderPlanner(); renderTaskList();
+          showToast("Backup imported", "All tasks and day schedules have been restored. The timer is paused.");
+        } catch (error) { showToast("Import failed", error.message || "Choose a valid JSON backup."); }
+        finally { importFile.value = ""; }
+      });
+      window.addEventListener("pagehide", () => { if (isRunning) saveRunningProgressSnapshot(); else save(); });
+    }
+
+    load();
+    refreshTimeline();
+    initializePlanner();
+    applyTheme();
+    setPiPButtonsSupportedState();
+    renderRoutineOptions();
+    renderTaskList();
+    renderPlanner();
+    animationLoop();
+  </script>
+</body>
+</html>
